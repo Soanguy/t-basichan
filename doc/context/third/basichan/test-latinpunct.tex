@@ -1,0 +1,38 @@
+% doc/test-latinpunct-print.tex
+% 真实内容测试：中文引号、西文引号、撇号混排。
+\usemodule[memos]
+\starttext
+
+\section{自动判断}
+
+中文“引号”中文
+
+“English quotes”中文
+
+“English 中文混排”中文
+
+“中文 and English mixed”中文
+
+\section{撇号与单引号}
+
+l'H\withcircumflex opital's rule, dogs' bones, 'tis the season
+
+‘single English’ 和 ‘单引号中文’ 中文
+
+和 “中文” 中
+
+\section{强制}
+
+\LatinPunctOn{“forced English”}
+
+\LatinPunctOff{“强制中文”}
+
+\startLatinPunct “start English” 中文 \stopLatinPunct
+
+\startCJKPunct “start 中文” 中、 文\stopCJKPunct
+
+\startLatinPunct  ‘single English’ 中文 \stopLatinPunct
+
+\startCJKPunct ‘单引号中文’ 中文\stopCJKPunct
+
+\stoptext
