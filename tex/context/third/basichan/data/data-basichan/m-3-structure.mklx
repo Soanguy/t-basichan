@@ -75,7 +75,7 @@
 %% 1.1 XXXX   --- subsection
 %% (1) XXXX   --- subsubsection
 %% (1.1) XXXX --- subsubsubsection
-\startsetups mm@chap:simple
+\startsetups bh@chap:simple
   \setuplabeltext [en]             [chapter={{\sc Chapter\ \tf\definedfont[SansBold sa 2.488]},}]
   \setuplabeltext [hans]           [chapter={{\sc Chapter\ \tf\definedfont[SansBold sa 2.488]},}]
   \setuplabeltext [hant]           [chapter={{\sc Chapter\ \tf\definedfont[SansBold sa 2.488]},}]
@@ -108,7 +108,7 @@
   \fi
 }}
 
-\startsetups mm@chap:default
+\startsetups bh@chap:default
   \edef\currentchapterstyle{default}
 
   \setupmakeup[part] [before=\setupbackgrounds[page][background=color,backgroundcolor=palethemecolor],
@@ -162,7 +162,7 @@
   \fi
 }}
 
-\startsetups mm@chap:line
+\startsetups bh@chap:line
   \setupmakeup[part] [before=\setupbackgrounds[page][background=color,backgroundcolor=softthemecolor],
                        after=\setupbackgrounds[page][background=color,backgroundcolor=transparentcolor]]
   \setuphead  [part] [placehead=yes,
@@ -195,7 +195,7 @@
 %% 1.1 XXXX          --- subsection
 %% 1.1.1 XXXX        --- subsubsection
 %% 1.1.1.1 XXXX      --- subsubsubsection
-\startsetups mm@chap:madsentoc
+\startsetups bh@chap:madsentoc
   \startlocalheadsetup
   \headsetupspacing
   \starttabulate[|ck{0}|]
@@ -215,7 +215,7 @@
   \stoplocalheadsetup
 \stopsetups
 
-\startsetups mm@chap:madsenchapter
+\startsetups bh@chap:madsenchapter
   \startlocalheadsetup
   \headsetupspacing
   \startframed[height=fit,width=\headparameter\c!width,
@@ -270,12 +270,12 @@
 \definelayer[part:madsen:left][width=\paperwidth,height=\paperheight,preset=lefttop]
 \definelayer[part:madsen:right][width=\cutspace,height=\paperheight,x=\dimexpr\paperwidth-\cutspace\relax]
 
-\startsetups mm@chap:madsen
+\startsetups bh@chap:madsen
   \definebodyfontenvironment [40pt]
   \defineoverlay[chapback][{\externalfigure[][width=0.8\paperwidth,height=6cm]}]
 
-  \defineheadalternative[madsentoc][renderingsetup=mm@chap:madsentoc]
-  \defineheadalternative[madsen][renderingsetup=mm@chap:madsenchapter]
+  \defineheadalternative[madsentoc][renderingsetup=bh@chap:madsentoc]
+  \defineheadalternative[madsen][renderingsetup=bh@chap:madsenchapter]
 
   \setupmakeup[part] [before=%
                             \setlayer   [part:madsen:left] {\framed[frame=off,background=color,backgroundcolor=palethemecolor,width=1pw,height=1ph]{}}%
@@ -302,9 +302,9 @@
 \stopsetups
 %%%%%%
 %% 第 一 回 XXXX
-\startsetups mm@chap:classicnovel
+\startsetups bh@chap:classicnovel
   \definestructureconversionset[classicnovelconversionset]
-                        [chineseallnumerals][chineseallnumerals]
+                        [cn-d][cn-d]
   \setupheads[part,chapter,section,subsection,
               subsubsection,subsubsubsection,
               subsubsubsubsection]
@@ -336,7 +336,7 @@
           \else
               \bTABLE\bTR\bTD[roffset=\headparameter\c!roffset]
               \ifconditional\headshownumber%
-                  \strut\headnumbercontent\quad%
+                  \strut\headnumbercontent%
               \else\fakeheadnumbercontent\fi%
               \eTD\bTD%
               \begstrut\headtextcontent\endstrut%
@@ -349,7 +349,7 @@
 \stopsetups
 %%%%%%
 %% XX 第一
-\startsetups mm@chap:classics
+\startsetups bh@chap:classics
   \definestructureconversionset[classicsconversionset]
                         [chineseallnumerals][chineseallnumerals]
   \setupheads[part,chapter,section,subsection,
@@ -410,7 +410,7 @@
   StopPage ;
 \stopuseMPgraphic
 
-\startuseMPgraphic{mm@all}
+\startuseMPgraphic{bh@all}
     numeric width , height ;
     width  = \overlaywidth ;
     height = \overlayheight ;
@@ -424,7 +424,7 @@
     fill text_back withcolor white ;
 \stopuseMPgraphic
 
-\startuseMPgraphic{mm@chapter}
+\startuseMPgraphic{bh@chapter}
     numeric width , height ;
     width  = \overlaywidth ;
     height = \overlayheight ;
@@ -441,10 +441,10 @@
 
 \startsetups chapter:pagebackground
   \doifelsemode {colorful:chapterpage} {
-    \setlayer[lay:chapter][preset=lefttop]{\useMPgraphic{mm@chapter}}
+    \setlayer[lay:chapter][preset=lefttop]{\useMPgraphic{bh@chapter}}
     \globaldisablemode[colorful:chapterpage]
   }{
-    \setlayer[lay:chapter][preset=lefttop]{\useMPgraphic{mm@all}}
+    \setlayer[lay:chapter][preset=lefttop]{\useMPgraphic{bh@all}}
   }
   \placelayer[lay:chapter]
 \stopsetups
@@ -466,10 +466,10 @@
             2\rightedgedistance-\rightedgewidth-%
            .5\rightmarginwidth\relax%
 
-\startsetups mm@chap:colorful
+\startsetups bh@chap:colorful
   \definelayer      [lay:all]     [repeat=yes,width=\paperwidth, height=\paperheight]
   \definelayer      [lay:chapter] [width=\paperwidth, height=\paperheight]
-  \defineoverlay    [olay:all]    [\useMPgraphic{mm@all}]
+  \defineoverlay    [olay:all]    [\useMPgraphic{bh@all}]
   \defineoverlay    [partoverlay] [\useMPgraphic{crosspart}]
   \defineoverlay    [olay:chapter][\directsetup{chapter:pagebackground}]
 % \setupbackgrounds [page]        [background=olay:all,state=repeat]
@@ -516,7 +516,7 @@
         origin shifted (0, -35pt)) withcolor white;
 \stopuseMPgraphic
 
-\startsetups mm@chap:rocket:background
+\startsetups bh@chap:rocket:background
   \doifelsemode {rocket:chapterpage} {
       \setlayer
         [layer:chapter:rocket:number]
@@ -532,7 +532,7 @@
   \placelayer[layer:chapter:rocket:number]
 \stopsetups
 
-\startsetups[mm@chap:rocketdown]
+\startsetups[bh@chap:rocketdown]
   \globaldisablemode[colorful:chapterpage]
   \globaldisablemode[hexa:chapterpage]
   \globalenablemode[rocket:chapterpage]
@@ -632,15 +632,15 @@
   \fi
 }}
 
-\startsetups mm@chap:rocket
+\startsetups bh@chap:rocket
   \definelayer  [layer:chapter:rocket:number]
                 [x=0mm, y=0mm,width=\paperwidth,height=\paperheight]
 
-  \defineoverlay   [hexa:background][\setups{mm@chap:rocket:background}]
+  \defineoverlay   [hexa:background][\setups{bh@chap:rocket:background}]
   \setupbackgrounds[page]          [background=hexa:background]
 
   \defineheadalternative[rocketdown]
-                        [alternative=vertical,renderingsetup=mm@chap:rocketdown]
+                        [alternative=vertical,renderingsetup=bh@chap:rocketdown]
 
   \setuplabeltext[en]  [chapter=Chapter,preface=Preface,appendix=Appendix]
   \setuplabeltext[hans][chapter=Chapter,preface=Preface,appendix=Appendix]
@@ -689,7 +689,7 @@
           origin shifted(0,-30pt)) withcolor white;
 \stopuseMPgraphic
 
-\startsetups mm@chap:hexa:background
+\startsetups bh@chap:hexa:background
   \doifelsemode {hexa:chapterpage} {
       \setlayer
         [layer:chapter:hexa:number]
@@ -707,7 +707,7 @@
   \placelayer[layer:chapter:hexa:number]
 \stopsetups
 
-\startsetups[mm@chap:hexagradient]
+\startsetups[bh@chap:hexagradient]
   \globaldisablemode[rocket:chapterpage]
   \globaldisablemode[colorful:chapterpage]
   \globalenablemode[hexa:chapterpage]
@@ -715,18 +715,18 @@
           \headsetupspacing\veryraggedleft
           \let\\\endgraf\let\crlf\endgraf
           \ifconditional\headshownumber
-              \strut\headnumbercontent\quad%\par % <-- commented out
+              \strut\headnumbercontent\fixedquad[1]%\par % <-- commented out
           \else\fakeheadnumbercontent\fi
           \begstrut\headtextcontent\endstrut
           \vskip\baselineskip\relax
       }
 \stopsetups
 
-\startsetups mm@chap:hexa
+\startsetups bh@chap:hexa
   \definelayer  [layer:chapter:hexa:number][x=0mm, y=0mm,width=\paperwidth, height=\paperheight]
-  \defineoverlay[hexa:pagebackground][\setups{mm@chap:hexa:background}]
+  \defineoverlay[hexa:pagebackground][\setups{bh@chap:hexa:background}]
   \setupbackgrounds     [page][background=hexa:pagebackground]
-  \defineheadalternative[hexagradient][alternative=vertical,renderingsetup=mm@chap:hexagradient]
+  \defineheadalternative[hexagradient][alternative=vertical,renderingsetup=bh@chap:hexagradient]
   \setuphead [chapter][alternative=hexagradient,numbercolor=white,]
   \setupheads[subsection,subsubsection,
               subsubsubsection,subsubsubsubsection]
@@ -738,7 +738,7 @@
 % \structureuservariable\c!author
 % \stoptitle
 
-\startsetups mm@chap:article
+\startsetups bh@chap:article
   \defineheadalternative
     [article]
     [\c!alternative=\v!vertical,
@@ -832,7 +832,7 @@
   \setuphead[title][alternative=article]
 \stopsetups
 
-\startsetups mm@chap:publish
+\startsetups bh@chap:publish
   \defineframed[chappublish]
   \defineframed[chapissue]
   \defineframed[chapdate]    [chapissue]
@@ -859,7 +859,7 @@
       \chapissue{\headparameter{issue}}\hfill
       \chapdate{\headparameter{date}}\par
       \ifconditional\headshownumber
-          \strut\headnumbercontent\quad
+          \strut\headnumbercontent\fixedquad[1]%
       \else\fakeheadnumbercontent\fi
       \begstrut\headtextcontent\endstrut
       \blackrule[color=\headparameter\c!color,height=.1ex,width=.8\hsize]\par
@@ -932,7 +932,7 @@
   \framed[frame=off,width=\dimexpr\textwidth-\cutspace/2\relax,align={flushright}]{\headtextcontent}}%
 \stopsetups
 
-\startsetups mm@chap:ugent
+\startsetups bh@chap:ugent
   \setuphead[chapter][
     alternative=chapter:ugent,
     interlinespace=3\bodyfontsize,
@@ -960,7 +960,7 @@
   \outermargin[#1]{\placecombinedlist[marginlist]}%
   \endgroup}
 
-\startsetups mm@chap:kaolike
+\startsetups bh@chap:kaolike
   \newdimen\d_temp_chapheight
   \d_temp_chapheight=\dimexpr\topspace
                             +\headerheight+\headerdistance
@@ -1070,7 +1070,7 @@
     }%
 \stopsetups
 
-\startsetups mm@chap:grid
+\startsetups bh@chap:grid
 \setuplabeltext[en][chapter={}]
 \setuplabeltext[hans][chapter={第,章}]
 \setuphead[chapter,section,subsection][
@@ -1089,15 +1089,15 @@
     style=ssa,]
 \stopsetups
 
-\startsetups mm@chap:brotherton
-  \setups{mm@chap:grid}
+\startsetups bh@chap:brotherton
+  \setups{bh@chap:grid}
   \setuphead[chapter][
     textbefore=\par,
     interlinespace=2.5\bodyfontsize,]
 \stopsetups
 
-\startsetups mm@chap:dash
-  \setups{mm@chap:grid}
+\startsetups bh@chap:dash
+  \setups{bh@chap:grid}
   \setuplabeltext[chapter={---\ ,\ ---}]
   \setuphead[chapter][
     textbefore=\par,
@@ -1105,22 +1105,22 @@
     align={center,lohi},]
 \stopsetups
 
-\startsetups mm@chap:crosshead
-  \setups{mm@chap:grid}
+\startsetups bh@chap:crosshead
+  \setups{bh@chap:grid}
   \setuphead[chapter,section][
     align={center,lohi},]
 \stopsetups
 
-\startsetups mm@chap:verville
-  \setups{mm@chap:grid}
+\startsetups bh@chap:verville
+  \setups{bh@chap:grid}
   \setuphead[chapter][
     headbefore=\hrule\par,
     headafter=\par\hrule,
     align={center,lohi},]
 \stopsetups
 
-\startsetups mm@chap:thatcher
-  \setups{mm@chap:grid}
+\startsetups bh@chap:thatcher
+  \setups{bh@chap:grid}
   \setuplabeltext[chapter={\sc Chapter\ ,}]
   \setuphead[chapter][
     distance=0pt,
@@ -1130,8 +1130,8 @@
     align={center,lohi},]
 \stopsetups
 
-\startsetups mm@chap:bianchi
-  \setups{mm@chap:grid}
+\startsetups bh@chap:bianchi
+  \setups{bh@chap:grid}
   \setuphead[chapter][
     textbefore=\par\hrule\par,
     textafter=\par\hrule,
@@ -1139,8 +1139,8 @@
     align={center,lohi},]
 \stopsetups
 
-\startsetups mm@chap:pedersen
-  \setups{mm@chap:grid}
+\startsetups bh@chap:pedersen
+  \setups{bh@chap:grid}
   \setuplabeltext[hans][chapter={}]
   \setuphead[chapter][
     line=8,
@@ -1173,8 +1173,8 @@
       \vfill}\kern.5em % 数字框和标题之间的间距
   \vbox to \__gyoudori_areaheight{7}{\hsize=\dimexpr\hsize-2cm\relax\vfill #2\vfill}%
 }
-\startsetups mm@chap:VZ43
-  \setups{mm@chap:grid}
+\startsetups bh@chap:VZ43
+  \setups{bh@chap:grid}
   \setuplabeltext[hans][chapter={}]
   \setuphead[chapter][
       style=\tfc,
@@ -1213,7 +1213,7 @@
                     foregroundcolor=themecolor]{%
                       {第\ #1\ 编}\hbox to 1em{ } #2}}
 
-\startsetups mm@toc:default
+\startsetups bh@toc:default
   \edef\currenttocstyle{default}
   \setupcombinedlist[content][
     list={part,%
@@ -1240,7 +1240,7 @@
   \setuplist  [subsubsubsubsection][width=7.5em]
 \stopsetups
 
-\startsetups mm@toc:simple
+\startsetups bh@toc:simple
   \edef\currenttocstyle{simple}
   \setupcombinedlist[content][list={part,%
                title,chapter,subject,section,
@@ -1270,7 +1270,7 @@
 \define[1]\parenpage{\hskip-.5\emwidth\relax(#1)}
 \define[1]\mms_partlabel_line{{\sc\color[themecolor]{\hbox to 2.5em{Part} \ss\tfa #1}\ }}
 \define[1]\mms_chaplabel_line{{\sc\color[themecolor]{\hbox to 2.5em{Chap} \ss\tfa #1}\ }}
-\startsetups mm@toc:line
+\startsetups bh@toc:line
   \edef\currenttocstyle{line}
   \setupcombinedlist[content]
     [list={part,title,chapter,subject,
@@ -1287,7 +1287,7 @@
   \setuplist  [subsection][margin=4.5em,alternative=d,pagecommand=\parenpage]
 \stopsetups
 
-\startsetups mm@toc:madsen
+\startsetups bh@toc:madsen
   \edef\currenttocstyle{madsen}
   \setuphead  [tochead] [alternative=madsentoc]
   \setupcombinedlist[content][list={part,title,chapter,subject,section}]
@@ -1308,9 +1308,9 @@
   \setuplist  [subsubsubsubsection][margin=5.5em]
 \stopsetups
 
-\startsetups mm@toc:colorful
+\startsetups bh@toc:colorful
   \edef\currenttocstyle{colorful}
-  \startuseMPgraphic{mm@toc}
+  \startuseMPgraphic{bh@toc}
       numeric width , height ;
       width  = \overlaywidth ;
       height = \overlayheight ;
@@ -1324,7 +1324,7 @@
       text_back := fullsquare xscaled txtwidth yscaled txtheight;
       fill text_back shifted(-.35width,0) withcolor \MPcolor{lightthemecolor} ;
   \stopuseMPgraphic
-  \defineoverlay   [olay:toc][\useMPgraphic{mm@toc}]
+  \defineoverlay   [olay:toc][\useMPgraphic{bh@toc}]
   \setuplabeltext  [cn]  [content=Table Of Contents]
   \setuplabeltext  [hans][content=Table Of Contents]
   \setuplabeltext  [hant][content=Table Of Contents]
@@ -1346,7 +1346,7 @@
   \setuplist  [section]   [margin=\dimexpr\backspace+1em\relax,headnumber=no]
 \stopsetups
 
-\startsetups mm@toc:classicnovel
+\startsetups bh@toc:classicnovel
   \edef\currenttocstyle{classicnovel}
   \setupcombinedlist[content][list={part,title,chapter}]
   \setuplist        [part,chapter,title,][label=yes,after=,style=]
@@ -1355,12 +1355,12 @@
 \stopsetups
 
 \define[3]\mms_chaplabel_classics{\hbox to 1tw{#2第#1\hfill #3}}
-\startsetups mm@toc:classics
+\startsetups bh@toc:classics
   \edef\currenttocstyle{classics}
   \setuplist [chapter] [alternative=interactive,command=\mms_chaplabel_classics]
 \stopsetups
 
-\startsetups mm@toc:rocket
+\startsetups bh@toc:rocket
   \edef\currenttocstyle{rocket}
   \setuphead       [tochead][alternative=middle,before=\null\vskip2\baselineskip\relax]
   \setupcombinedlist[content][list={part,title,chapter,section,subject}]
@@ -1376,7 +1376,7 @@
   \setuplist       [subject]        [margin=4.0em]
 \stopsetups
 
-\startsetups mm@toc:hexa
+\startsetups bh@toc:hexa
   \edef\currenttocstyle{hexa}
   \setupcombinedlist[content][list={part,%
                      title,chapter,subject,section,
@@ -1402,7 +1402,7 @@
   \setuplist  [subsubsubsubsection][margin=2.5em]
 \stopsetups
 
-\startsetups mm@toc:kaolike
+\startsetups bh@toc:kaolike
   \edef\currenttocstyle{kaolike}
   \setupcombinedlist[content][list={part,%
                title,chapter,subject,section,
@@ -1428,7 +1428,7 @@
   \setuplist  [subsubsubsubsection][width=4.0em,margin=4.0em]
 \stopsetups
 
-\startsetups mm@toc:novel
+\startsetups bh@toc:novel
   \setupheader[state=stop]
   \setupcombinedlist[content][list={chapter}]
   \setuplist[chapter][headnumber=no,margin=.25tw,textstyle=\ssa,pagestyle=\tta,color=darkblue]
@@ -1441,7 +1441,7 @@
     \vfill}
 \stopsetups
 
-\startsetups mm@toc:novelnew
+\startsetups bh@toc:novelnew
   \setupindenting[none]
   \setupbackgrounds   [paper][background=color,backgroundcolor=softthemecolor,state=start]
   \setupcombinedlist  [content][list={chapter}]
@@ -1466,7 +1466,7 @@
           \vtop{\hsize\dimexpr\textwidth-3em\relax\color[contentchapc]{\ssb #2}}
     \egroup \par}
 
-\startsetups mm@toc:simplenovel
+\startsetups bh@toc:simplenovel
   \setupindenting[none]
   \definecolor[contentcolor][h=262C30]
   \definecolor[contentchapc][h=F7FCFD]
@@ -1506,7 +1506,7 @@
         \vtop{\hsize\dimexpr\textwidth-3em\relax\color[contentchapc]{\ss #2}}
   \egroup \par}
 
-\startsetups mm@toc:design
+\startsetups bh@toc:design
   \setupindenting[none]
   \setupbackgrounds [paper][background=color,backgroundcolor=softthemecolor,state=start]
   \setupcombinedlist[content][list={chapter,section}]
@@ -1546,7 +1546,7 @@
       \vtop{\hsize\dimexpr\textwidth-2em\relax\ss #2}
     \egroup\par}
 
-\startsetups mm@toc:designnew
+\startsetups bh@toc:designnew
   \setupindenting[none]
   \setupbackgrounds [paper][background=color,backgroundcolor=softthemecolor,state=start]
   \setupcombinedlist[content][list={chapter,section}]
@@ -1583,7 +1583,7 @@
   \iffirstargument\getparameters[??TOCs][#1]\fi%
   \edef\currenttocstyle{\ifempty\??TOCsalternative\currenttocstyle\else\??TOCsalternative\fi}%
   \edef\p_title{\??TOCstitle}%
-  \setups{mm@toc:\currenttocstyle}%
+  \setups{bh@toc:\currenttocstyle}%
   \doifinsetelse{\namedheadparameter{tochead}\c!page}{no,disable}%
      {}{\startlayout[\??TOCslayout]}%
   \doif{\??TOCsplacetitle}{yes}{%
@@ -1594,11 +1594,11 @@
   \page[\namedheadparameter{tochead}\c!page]%
   \endgroup}
 
-% \placeTOCs[placetitle=no,setups=mm@toc:novel]
-% \placeTOCs[placetitle=no,setups=mm@toc:novelnew]
-% \placeTOCs[placetitle=no,setups=mm@toc:simplenovel]
-% \placeTOCs[placetitle=no,setups=mm@toc:design]
-% \placeTOCs[placetitle=no,setups=mm@toc:designnew]
+% \placeTOCs[placetitle=no,setups=bh@toc:novel]
+% \placeTOCs[placetitle=no,setups=bh@toc:novelnew]
+% \placeTOCs[placetitle=no,setups=bh@toc:simplenovel]
+% \placeTOCs[placetitle=no,setups=bh@toc:design]
+% \placeTOCs[placetitle=no,setups=bh@toc:designnew]
 
 \definemargindata   [outermargin] [outer]
 \definemarginframed [outermargin] [outer]
@@ -1615,10 +1615,10 @@
   \framed[frame=off,bottomframe=on,
           align=low,
           height=\headerheight,width=max]
-         {\ifdone\rm\userpagenumber  \quad\fi
+         {\ifdone\rm\userpagenumber  \fixedquad[1]\fi
           \ifzeronum\namedheadnumber{section}\relax
           \else%\limitatetext{}{10cm}{...}
-          \hw  \ifdone\else\getmarking[sectionnumber]\quad\fi
+          \hw  \ifdone\else\getmarking[sectionnumber]\fixedquad[1]\fi
                \getmarking[section]\fi}
 \stopsetups
 \startsetups hdr:even:chaptermark
@@ -1628,22 +1628,22 @@
          {\ifzeronum\namedheadnumber{chapter}\relax
           \else
           %\limitatetext{}{10cm}{...}
-          \hw \ifdone\else\getmarking[chapternumber]\quad\fi
+          \hw \ifdone\else\getmarking[chapternumber]\fixedquad[1]\fi
                       \getmarking[chapter]
-          \fi\ifdone\quad \rm\userpagenumber\fi}
+          \fi\ifdone\fixedquad[1]\rm\userpagenumber\fi}
 \stopsetups
 % Pair 2 : hdr:odd:noveltitlemark & hdr:even:novelchapmark
 \startsetups hdr:odd:noveltitlemark
   \framed[frame=off,bottomframe=on,
           align=low,
           height=\headerheight,width=max]
-         {\let\\\quad\hfill\getmarking[chapter]\quad\userpagenumber\par}
+         {\let\\\fixedquad\hfill\getmarking[chapter]\fixedquad\userpagenumber\par}
 \stopsetups
 \startsetups hdr:even:novelchaptermark
   \framed[frame=off,bottomframe=on,
           align=low,
           height=\headerheight,width=max]
-         {\userpagenumber\let\\\quad \quad\getmarking[chapter] \hfill\par}
+         {\let\\\fixedquad\userpagenumber\fixedquad\getmarking[chapter] \hfill\par}
 \stopsetups
 % Pair 3 ：hdr:edge:structuremark
 \startsetups hdr:odd:edgesectionmark
@@ -1679,17 +1679,17 @@
          {\completepagenumber}
 \stopsetups
 
-\ifmm@header_book%
+\ifbh@header_book%
   \setupheadertexts  []
   \setupheadertexts  [\donetrue\setups [hdr:odd:sectionmark]][][]
                      [\donetrue\setups [hdr:even:chaptermark]]
 \fi
-\ifmm@header_novel%
+\ifbh@header_novel%
   \setupheadertexts  []
   \setupheadertexts  [\setups [hdr:odd:noveltitlemark]][][]
                      [\setups [hdr:even:novelchaptermark]]
 \fi
-\ifmm@header_colorful%
+\ifbh@header_colorful%
   \setupheader     [state=stop]
   \setupheadertexts[]
   \setuptexttexts  [edge]
@@ -1700,14 +1700,14 @@
                   [\setups[ftr:framedpagenumber]][]
 \fi
 %%%%%%%%%%%%%%%%%%%
-\ifmm@header_hctext% page number at center of header
+\ifbh@header_hctext% page number at center of header
   \setupheader        [state=start]
   \setupheadertexts
                   [\setups[hdr:center:pagenumber]][][]
                   [\setups[hdr:center:pagenumber]]
 \fi
 %%%%%%%%%%%%%%%%%%%
-\ifmm@header_fctext% page number at center of footer
+\ifbh@header_fctext% page number at center of footer
   \setupheader        [state=stop]
   \setupheadertexts   []
   \setupfootertexts
@@ -1715,14 +1715,14 @@
                   [\setups[hdr:center:pagenumber]]
 \fi
 %%%%%%%%%%%%%%%%%%%
-\ifmm@header_foemarginalt% doublesided page : in outermargin but closer to text area
+\ifbh@header_foemarginalt% doublesided page : in outermargin but closer to text area
   \setupheadertexts   []% delete middle of header
   \setupfootertexts[margin] []
                   [\setups[hdr:left:pagenumber]]
                   [\setups[hdr:right:pagenumber]][]
 \fi
 %%%%%%%%%%%%%%%%%%%
-\ifmm@header_foemargin% doublesided page : page number in outermargin
+\ifbh@header_foemargin% doublesided page : page number in outermargin
   \setupheadertexts    []% delete middle of header
   \setupfootertexts[margin] []
                    [\setups[hdr:right:pagenumber]]
@@ -1730,30 +1730,30 @@
 \fi
 %%%%%%%%%%%%%%%%%%%
 %%%%%%%%%%%%%%%%%%%
-\ifmm@header_hoemargin%
+\ifbh@header_hoemargin%
   \setupheader [state=start]
   \startsetups [header:leftpage]
-       \startalignment[flushouter]\setscript[hanzi]
+       \startalignment[flushouter]\setscript[custom]
        \kern-\leftmarginwidth\relax
        \color[themecolor]{\prefixedpagenumber}
-       \quad% \undepthed
+       \fixedquad[1]% \undepthed
        {\blackrule
            [width=\linewidth,color=themecolor,
             height=\headerheight,depth=.3\baselineskip,]}%\strutht,
             %depth=\dimexpr\headerheight+\topspace\relax,
-       \quad
-       \color[themecolor]{\getmarking[chapternumber] \quad {\bi\getmarking[chapter]}} \hss
+       \fixedquad[1]%
+       \color[themecolor]{\getmarking[chapternumber]\fixedquad[1]{\bi\getmarking[chapter]}} \hss
        \stopalignment
   \stopsetups
   \startsetups [header:rightpage]
        \startalignment[flushouter]
-       \color[themecolor]{\getmarking[sectionnumber] \quad {\bi\getmarking[section]}}
-       \quad% \undepthed
+       \color[themecolor]{\getmarking[sectionnumber]\fixedquad[1]{\bi\getmarking[section]}}
+       \fixedquad[1]% \undepthed
        {\blackrule
            [width=\linewidth,color=themecolor,
            height=\headerheight,depth=.3\baselineskip,]}%\strutht,
             %depth=\dimexpr\headerheight+\topspace\relax,
-       \quad
+       \fixedquad[1]%
        \color[themecolor]{\prefixedpagenumber}
        \kern-\rightmarginwidth\relax
        \stopalignment
@@ -1764,13 +1764,13 @@
           [\directsetup{header:leftpage}] []
 \fi
 
-\ifmm@header_madsen
+\ifbh@header_madsen
   \setupheadertexts  []
   \setupheadertexts  [\donetrue\setups [hdr:even:chaptermark]][][]
                      [\donetrue\setups [hdr:odd:sectionmark]]
 \fi
 
-\ifmm@header_rocket
+\ifbh@header_rocket
   \newdimen\pos_xi_hdr_margin
   \newdimen\pos_xii_hdr_margin
   \pos_xii_hdr_margin=\dimexpr\paperwidth-\textwidth-\backspace-\rightmargindistance\relax

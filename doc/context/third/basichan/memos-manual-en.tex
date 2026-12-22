@@ -1,4 +1,4 @@
-\usemodule[memos][mainlanguage=en,language=en,extra=all]
+\usemodule[basichan][mainlanguage=en,language=en,extra=all]
 \usemodule[setups]
 
 \enablemode[no-setup-main]
@@ -104,15 +104,15 @@
   \HL
   \stoptabulate}
 
-\def\showallpalettes{%
+\def\showallpalettes{{%
   \doloopoverlist
     {serene, harmony, passion, adventure, optimism, creativity, magic, romance, reliable, formality, innocence}
-    {\subject{\recursestring}\par\setuppalet[\recursestring]\showpaletcolors\blank[medium]}}
+    {\subject{\recursestring}\par\setuppalet[\recursestring]\showpaletcolors\blank[medium]}}}
 
 \starttext
 
 \startfrontmatter
-\title{memos Module User Manual}
+\title{basichan Module User Manual}
 
 \setuplist[content][list={part,title,chapter,section,subsection}]
 \placecontent
@@ -124,7 +124,7 @@
 
 \section{Introduction}
 
-memos is a comprehensive typesetting module designed for ConTeXt LMTX, providing complete book and document layout solutions. The module focuses on Chinese typesetting while supporting multilingual composition, offering rich page layout, font configuration, color themes, and other features.
+basichan is a comprehensive typesetting module designed for ConTeXt LMTX, providing complete book and document layout solutions. The module focuses on Chinese typesetting while supporting multilingual composition, offering rich page layout, font configuration, color themes, and other features.
 
 \section{Main Features}
 
@@ -151,7 +151,7 @@ This module requires {\bf ConTeXt LMTX (LuaMetaTeX)} environment, MkIV version i
 \section{Loading the Module}
 
 \starttyping
-\usemodule[memos]
+\usemodule[basichan]
 \stoptyping
 
 \section{Module Parameters}
@@ -315,10 +315,10 @@ For detailed descriptions and demonstrations of each parameter, see the correspo
 
 \starttyping
 % Basic usage
-\usemodule[memos]
+\usemodule[basichan]
 
 % Custom parameters
-\usemodule[memos][
+\usemodule[basichan][
   papersize=A5,
   layout=moderate,
   mainlanguage=hans,
@@ -328,23 +328,23 @@ For detailed descriptions and demonstrations of each parameter, see the correspo
 ]
 
 % E-book mode
-\usemodule[memos][mode=kindle,papersize=kindle]
+\usemodule[basichan][mode=kindle,papersize=kindle]
 
 % Print mode
-\usemodule[memos][mode=print]
+\usemodule[basichan][mode=print]
 
 % Draft mode
-\usemodule[memos][mode=draft]
+\usemodule[basichan][mode=draft]
 
 % More font size options
-\usemodule[memos][mode=moresize]
+\usemodule[basichan][mode=moresize]
 \stoptyping
 
 \chapter{Multilingual Support}
 
 \section{Language Settings}
 
-The memos module provides comprehensive multilingual support, with special optimization for Chinese typesetting.
+The basichan module provides comprehensive multilingual support, with special optimization for Chinese typesetting.
 
 \subsection{Preset Languages}
 
@@ -413,7 +413,7 @@ Use \type{\defineuserlanguage} or \type{\setupuserlanguage} to define new langua
 
 \section{Font Sets}
 
-The memos module predefines multiple font sets for quick switching.
+The basichan module predefines multiple font sets for quick switching.
 
 \subsection{Adobe Font Family}
 
@@ -493,7 +493,7 @@ Usage:
 After enabling \type{moresize} mode, more font size options are available:
 
 \starttyping
-\usemodule[memos][mode=moresize]
+\usemodule[basichan][mode=moresize]
 
 % Chinese traditional font sizes
 {\o  Huge (42pt)}
@@ -571,19 +571,19 @@ Each layout can be customized through parameters:
 
 \starttyping
 % Use preset layout
-\usemodule[memos][layout=moderate]
+\usemodule[basichan][layout=moderate]
 
 % Use Kindle layout
-\usemodule[memos][layout=kindle,papersize=kindle]
+\usemodule[basichan][layout=kindle,papersize=kindle]
 
 % Use iPad layout
-\usemodule[memos][layout=ipad,papersize=ipad]
+\usemodule[basichan][layout=ipad,papersize=ipad]
 
 % Use Kaolike layout
-\usemodule[memos][layout=kaolike]
+\usemodule[basichan][layout=kaolike]
 
 % Custom layout parameters
-\usemodule[memos][
+\usemodule[basichan][
   textcount=42,    % Text area width (character count)
   heightcount=45,  % Text area height (line count)
   margincount=10,  % Margin area width (character count)
@@ -638,7 +638,7 @@ The module presets 11 theme color palettes, each containing a complete color sys
 
 \starttyping
 % Method 1: Through themecolor parameter
-\usemodule[memos][themecolor=blue]
+\usemodule[basichan][themecolor=blue]
 
 % Method 2: Switch palette in document
 \setuppalet[serene]     % Blue theme
@@ -721,19 +721,19 @@ The module provides multiple header/footer styles:
 
 \starttyping
 % Book style
-\usemodule[memos][hdrstyle=book]
+\usemodule[basichan][hdrstyle=book]
 
 % Novel style
-\usemodule[memos][hdrstyle=novel]
+\usemodule[basichan][hdrstyle=novel]
 
 % Colorful style
-\usemodule[memos][hdrstyle=colorful,themecolor=blue]
+\usemodule[basichan][hdrstyle=colorful,themecolor=blue]
 
 % Footer centered page number
-\usemodule[memos][hdrstyle=fctext]
+\usemodule[basichan][hdrstyle=fctext]
 
 % No header/footer
-\usemodule[memos][hdrstyle=none]
+\usemodule[basichan][hdrstyle=none]
 \stoptyping
 
 \chapter{Table of Contents}
@@ -1287,9 +1287,9 @@ The module provides 5 preset cover types:
 \subsection{Email Links}
 
 \startbuffer[mail-demo]
-\mailto{user@example.com}
+\mailto[user@example.com]
 
-\Mailto{user@example.com}{Contact Author}
+\mailto[user@example.com]{Contact Author}
 \stopbuffer
 
 \typebuffer[mail-demo]
@@ -1409,7 +1409,7 @@ The module provides multiple chapter heading styles, set via the \type{chapterst
 \section{Usage}
 
 \starttyping
-\usemodule[memos][chapterstyle=madsen]
+\usemodule[basichan][chapterstyle=madsen]
 \stoptyping
 
 \chapter{Advanced Features}
@@ -1419,7 +1419,7 @@ The module provides multiple chapter heading styles, set via the \type{chapterst
 \subsection{Print Mode}
 
 \starttyping
-\usemodule[memos][mode=print]
+\usemodule[basichan][mode=print]
 \stoptyping
 
 Print mode optimizes output for printing, with adjusted colors and layout.
@@ -1427,7 +1427,7 @@ Print mode optimizes output for printing, with adjusted colors and layout.
 \subsection{E-book Mode}
 
 \starttyping
-\usemodule[memos][mode=kindle]
+\usemodule[basichan][mode=kindle]
 \stoptyping
 
 E-book mode is optimized for e-readers, with adjusted page dimensions and layout.
@@ -1435,7 +1435,7 @@ E-book mode is optimized for e-readers, with adjusted page dimensions and layout
 \subsection{Draft Mode}
 
 \starttyping
-\usemodule[memos][mode=draft]
+\usemodule[basichan][mode=draft]
 \stoptyping
 
 Draft mode is for quick preview, potentially skipping time-consuming typesetting processes.
@@ -1443,7 +1443,7 @@ Draft mode is for quick preview, potentially skipping time-consuming typesetting
 \subsection{Extended Font Size Mode}
 
 \starttyping
-\usemodule[memos][mode=moresize]
+\usemodule[basichan][mode=moresize]
 \stoptyping
 
 Enables additional font size options, especially traditional Chinese font sizes.
@@ -1451,7 +1451,7 @@ Enables additional font size options, especially traditional Chinese font sizes.
 \section{Chapter Style}
 
 \starttyping
-\usemodule[memos][chapterstyle=default]
+\usemodule[basichan][chapterstyle=default]
 \stoptyping
 
 \section{Combined Usage}
@@ -1459,7 +1459,7 @@ Enables additional font size options, especially traditional Chinese font sizes.
 Multiple modes can be combined:
 
 \starttyping
-\usemodule[memos][mode={print,moresize}]
+\usemodule[basichan][mode={print,moresize}]
 \stoptyping
 
 \chapter{Pinyin Annotation}
@@ -1471,9 +1471,9 @@ The pinyin annotation feature automatically or manually adds pinyin (romanizatio
 \section{Loading the Module}
 
 \starttyping
-\usemodule[memos][extra=pinyin]
+\usemodule[basichan][extra=pinyin]
 % or load all extra features
-\usemodule[memos][extra=all]
+\usemodule[basichan][extra=all]
 \stoptyping
 
 \section{Automatic Annotation Environment}
@@ -1575,9 +1575,9 @@ The stroke display feature shows the stroke order and structure of Chinese chara
 \section{Loading the Module}
 
 \starttyping
-\usemodule[memos][extra=bihua]
+\usemodule[basichan][extra=bihua]
 % or load all extra features
-\usemodule[memos][extra=all]
+\usemodule[basichan][extra=all]
 \stoptyping
 
 \section{Basic Usage}
@@ -1742,9 +1742,9 @@ The zhnumber module provides comprehensive Chinese numeral conversion functional
 \section{Loading the Module}
 
 \starttyping
-\usemodule[memos][extra=zhnumber]
+\usemodule[basichan][extra=zhnumber]
 % or load all extra features
-\usemodule[memos][extra=all]
+\usemodule[basichan][extra=all]
 \stoptyping
 
 \section{Integer Conversion}
@@ -1932,9 +1932,9 @@ The zhindex module provides Chinese index sorting functionality with three sorti
 \section{Loading the Module}
 
 \starttyping
-\usemodule[memos][extra=index]
+\usemodule[basichan][extra=index]
 % or load all extra features
-\usemodule[memos][extra=all]
+\usemodule[basichan][extra=all]
 \stoptyping
 
 \section{Sorting Methods}
@@ -2030,7 +2030,7 @@ The zhindex module requires the following data files:
 Recommended document structure:
 
 \starttyping
-\usemodule[memos][
+\usemodule[basichan][
   papersize=A4,
   layout=moderate,
   mainlanguage=hans,
@@ -2119,7 +2119,7 @@ Check if cover parameters are set correctly, especially required parameters like
 
 \starttyping
 % Enable draft mode
-\usemodule[memos][mode=draft]
+\usemodule[basichan][mode=draft]
 
 % Show page frame
 \showframe
@@ -2135,7 +2135,7 @@ Check if cover parameters are set correctly, especially required parameters like
 \chapter{Complete Example}
 
 \startbuffer[complete-example]
-\usemodule[memos][
+\usemodule[basichan][
   papersize=A4,
   layout=moderate,
   mainlanguage=hans,

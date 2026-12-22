@@ -9,11 +9,6 @@
 --   0x20000-0x2A6DF 恰好是 CJK 扩展 B 区码点。若 entries 表包含扩展 B 区
 --   汉字，numify 后的数字会误命中这些条目，被错误归类。
 --   本模块在加载时过滤掉扩展 B 区汉字，避免冲突。
---
--- 优化 1：build_pinyin 和 build_alpha 合并为一次遍历、一次排序。
--- 优化 2：load_stroke_data 的过滤合并进 build_stroke，只遍历一次。
--- 优化 3：remove_tone 加缓存，重复拼音不重复转换。
--- 优化 4：load_pinyin_data 与构建合并，只遍历一次原始数据。
 
 local sorters     = sorters     or { }
 local definitions = sorters.definitions or { }

@@ -1,26 +1,68 @@
 thirddata                            = thirddata or {}
 thirddata.zhpunc                     = thirddata.zhpunc or {}
-thirddata.zhpunc.enabled             = true
-thirddata.zhpunc.debug               = false
+thirddata.zhpunc.pangu_enabled       = thirddata.zhpunc.pangu_enabled ~= false
+thirddata.zhpunc.shift_enabled       = thirddata.zhpunc.shift_enabled ~= false
+thirddata.zhpunc.penalty_enabled     = thirddata.zhpunc.penalty_enabled ~= false
+thirddata.zhpunc.punctuation_enabled = thirddata.zhpunc.punctuation_enabled ~= false
+thirddata.zhpunc.debug               = thirddata.zhpunc.debug or false
 thirddata.zhpunc.hangjian            = false
 thirddata.zhpunc.model               = thirddata.zhpunc.model or "kaiming"   -- 默认开明
 thirddata.zhpunc.space_quad          = thirddata.zhpunc.space_quad or 0.5
-thirddata.zhpunc.ybaselineshift      = thirddata.zhpunc.ybaselineshift or 0 
+thirddata.zhpunc.ybaselineshift      = thirddata.zhpunc.ybaselineshift or 0
 thirddata.zhpunc.hangjian_shift      = thirddata.zhpunc.hangjian_shift or 0.4
 thirddata.zhpunc.debug_pangu         = thirddata.zhpunc.debug_pangu or false
 thirddata.zhpunc.debug_shift         = thirddata.zhpunc.debug_shift or false
+thirddata.zhpunc.debug_penalty       = thirddata.zhpunc.debug_penalty or false
+thirddata.zhpunc.debug_punctuation   = thirddata.zhpunc.debug_punctuation or false
 thirddata.zhpunc.latinpunct_default  = thirddata.zhpunc.latinpunct_default or "auto"
 thirddata.vtypeset                   = thirddata.vtypeset or {}
 thirddata.vtypeset.appended          = thirddata.vtypeset.appended or false
 
+local zhpunc = thirddata.zhpunc
+local debug_flags = {
+    pangu       = "debug_pangu",
+    shift       = "debug_shift",
+    penalty     = "debug_penalty",
+    punctuation = "debug_punctuation",
+}
+
+-- 所有分类调试信息统一从这里输出，保持开关、前缀和格式一致。
+local function debug_log(category, format, ...)
+    local flag = debug_flags[category]
+    if not flag or not zhpunc[flag] then return end
+    print(string.format("[zhpunc:%s] " .. format, category, ...))
+end
+
 function thirddata.zhpunc.setdebugpangu(flag)
     thirddata.zhpunc.debug_pangu = flag and true or false
-    if thirddata.zhpunc.debug_pangu then print("[Pangu] debug ON") end
 end
 
 function thirddata.zhpunc.setdebugshift(flag)
     thirddata.zhpunc.debug_shift = flag and true or false
-    if thirddata.zhpunc.debug_shift then print("[Shift] debug ON") end
+end
+
+function thirddata.zhpunc.setdebugpenalty(flag)
+    thirddata.zhpunc.debug_penalty = flag and true or false
+end
+
+function thirddata.zhpunc.setdebugpunctuation(flag)
+    thirddata.zhpunc.debug_punctuation = flag and true or false
+end
+
+function thirddata.zhpunc.setpangu(flag)
+    thirddata.zhpunc.pangu_enabled = flag and true or false
+end
+
+function thirddata.zhpunc.setshift(flag)
+    thirddata.zhpunc.shift_enabled = flag and true or false
+end
+
+function thirddata.zhpunc.setpenalty(flag)
+    thirddata.zhpunc.penalty_enabled = flag and true or false
+end
+
+function thirddata.zhpunc.setpunctuation(flag)
+    thirddata.zhpunc.punctuation_enabled = flag and true or false
 end
 
 -- 设置共享引号的全局策略：auto / cjk / latin
@@ -39,31 +81,33 @@ end
 
 -- 用户扩展符号类别存储
 thirddata.zhpunc.user_classes          = {}  -- 用户定义的类别
-thirddata.zhpunc.user_char_class       = {}  -- 用户定义的符号类别映射：{char=class_name}
+thirddata.zhpunc.user_char_class       = {}  -- 字符类别映射：{char=class_name}
+thirddata.zhpunc.user_kern             = {}  -- 字符级 kern 覆盖：{char=boolean}
 thirddata.zhpunc.user_hangjian         = {}  -- 用户定义的行间标点：{char=true}
 thirddata.zhpunc.user_rotate           = {}  -- 用户定义的旋转标点：{char=true}
 thirddata.zhpunc.user_protrude_left    = {}  -- 用户定义的行首凸排符号：{char=true}
 thirddata.zhpunc.user_protrude_right   = {}  -- 用户定义的行尾凸排符号：{char=true}
-thirddata.zhpunc.user_prohibited_start = {}  -- 用户定义的行首禁排符号：{char=true}
-thirddata.zhpunc.user_prohibited_end   = {}  -- 用户定义的行尾禁排符号：{char=true}
+thirddata.zhpunc.user_prebreakpenalty  = {}  -- 用户定义的前断行罚值：{char=number}
+thirddata.zhpunc.user_postbreakpenalty = {}  -- 用户定义的后断行罚值：{char=number}
 thirddata.zhpunc.user_quad             = {}  -- 用户定义的占位角数：{char=1/0.5/2}
 thirddata.zhpunc.user_space            = {}  -- 用户定义的前、后加空角数：{char={before=,after=}}
 
-local zhpunc = thirddata.zhpunc
 local user_space_ref        = zhpunc.user_space
 local user_quad_ref         = zhpunc.user_quad
 local user_char_class       = zhpunc.user_char_class
+local user_kern             = zhpunc.user_kern
 local user_hangjian         = zhpunc.user_hangjian
 local user_rotate           = zhpunc.user_rotate
 local user_protrude_left    = zhpunc.user_protrude_left
 local user_protrude_right   = zhpunc.user_protrude_right
-local user_prohibited_start = zhpunc.user_prohibited_start
-local user_prohibited_end   = zhpunc.user_prohibited_end
+local user_prebreakpenalty  = zhpunc.user_prebreakpenalty
+local user_postbreakpenalty = zhpunc.user_postbreakpenalty
 
 local _
 
 -- 标点模式配置
-local quanjiao, kaiming, banjiao, yuanyang = "quanjiao", "kaiming", "banjiao","yuanyang"
+local quanjiao, kaiming, banjiao, yuanyang, japanese =
+    "quanjiao", "kaiming", "banjiao", "yuanyang", "japanese"
 
 local hlist_id   = nodes.nodecodes.hlist
 local vlist_id   = nodes.nodecodes.vlist
@@ -113,25 +157,26 @@ local fonthashes = fonts.hashes
 local fontdata   = fonthashes.identifiers --字体身份表
 local quads      = fonts.hashes.quads
 
--- 插入规则表：[prev_type][cur_type] → glue 类型
--- 分类只有三态：cjk（汉字）、other（西文/数字）、punct（标点）
---   cjk   - cjk   → kanji   汉字之间（k_em = 0 时实际不插）
---   cjk   - other → xkanji  汉字与西文/数字之间（盘古之白）
---   other - cjk   → xkanji  西文/数字与汉字之间（盘古之白）
---   *     - punct → false   标点边界不插，归 zhpunc
---   punct - *     → false   标点边界不插，归 zhpunc
 local TYPE_NONE  = 0   -- 结构性哨兵（字体切换标记 char=0 等），不参与分类
 local TYPE_CJK   = 1
-local TYPE_OTHER = 2
+local TYPE_WEST  = 2   -- 西文 / 数字（盘古之白的西文侧）
 local TYPE_PUNCT = 3
+local TYPE_OTHER = 4   -- 兜底：不参与盘古（ZWJ、emoji、韩文、★…）
 
 local KANJISKIP_SUBTYPE  = 999
 local XKANJISKIP_SUBTYPE = 998
 local INTERCHAR_SUBTYPE  = 17  -- scrp-cjk 的 intercharacter glue
 
+-- 插入规则表：[prev_type][cur_type] → glue 类型
+-- 五态：cjk（汉字）、west（西文/数字）、punct（标点）、other（兜底，不插胶）、none（哨兵）
+--   cjk  - cjk  → kanji   汉字之间（k_em = 0 时实际不插）
+--   cjk  - west → xkanji  汉字与西文/数字之间（盘古之白）
+--   west - cjk  → xkanji  西文/数字与汉字之间（盘古之白）
+--   *    - punct → false  标点边界不插，归 zhpunc
+--   other        → 无键，查表返回 nil → 不插（ZWJ、emoji、韩文等）
 local insert_rules = {
-    [TYPE_CJK]   = { [TYPE_CJK] = "kanji",  [TYPE_OTHER] = "xkanji", [TYPE_PUNCT] = false },
-    [TYPE_OTHER] = { [TYPE_CJK] = "xkanji", [TYPE_PUNCT] = false },
+    [TYPE_CJK]   = { [TYPE_CJK] = "kanji",  [TYPE_WEST] = "xkanji", [TYPE_PUNCT] = false },
+    [TYPE_WEST]  = { [TYPE_CJK] = "xkanji", [TYPE_PUNCT] = false },
     [TYPE_PUNCT] = { [TYPE_PUNCT] = false },
 }
 
@@ -154,202 +199,336 @@ thirddata.zhpunc.puncs_font = {}
 -- 所有修改 user_char_class 的接口都调用 clear_punc_cache()
 -- font_id_to_key: font_id → cache_key 直查缓存；字体注册后参数不变，可安全长期缓存
 local char_type_cache  = {}
-local char_shift_cache = {} 
+local char_shift_cache = {}
 local char_class_cache = {}
-local is_punc_cache_h  = {} -- 字符级 is_punc 结果缓存：char -> 1 | 2 | false
-local is_punc_cache_v  = {} -- 水平/竖直分开，避免 vtypeset.appended 切换时需清缓存
-local font_id_to_key   = {} 
+local char_info_cache  = {}
+local font_id_to_key   = {}
 
--- 标点分类
-local puncs_left_sign     = 'puncs_left_sign'     -- 左半标号，如《
-local puncs_right_sign    = 'puncs_right_sign'    -- 右半标号，如》
-local puncs_repeat_sign   = 'puncs_repeat_sign'
-local puncs_dakuten       = 'puncs_dakuten'
-local puncs_inner_point   = 'puncs_inner_point'   -- 句内点号，如、
-local puncs_ending_point  = 'puncs_ending_point'  -- 句末点号，如。
-local puncs_ellipsis      = 'puncs_ellipsis'      -- 省略号…
-local puncs_dash          = 'puncs_dash'          -- 破折号—
-local puncs_full_junction = 'puncs_full_junction' -- 全角连接号～
-local puncs_long_vowel    = 'puncs_full_junction'
-local puncs_half_junction = 'puncs_half_junction' -- 半角连接号，如-
-local puncs_no            = 'puncs_no'            -- 非标点的可视结点
+-- 标点分类（按 LuaTeX-ja 的字符类别划分）
+local puncs_open        = 'open'        -- 始め括弧類，如《
+local puncs_close       = 'close'       -- 終わり括弧類，如》
+local puncs_hyphen      = 'hyphen'      -- ハイフン類
+local puncs_separator   = 'separator'   -- 区切り約物，如！？
+local puncs_middle      = 'middle'      -- 中点類，如・：；
+local puncs_fullstop    = 'fullstop'    -- 句点類，如。．
+local puncs_comma       = 'comma'       -- 読点類，如、，
+local puncs_inseparable = 'inseparable' -- 分離禁止文字，如—…‥
+local puncs_iteration   = 'iteration'   -- 繰返し記号，kern=no
+local puncs_longvowel   = 'longvowel'   -- 長音記号，  kern=no
+local puncs_smallkana   = 'smallkana'   -- 小書きの仮名，kern=no
+local puncs_prefix      = 'prefix'      -- 前置省略記号，kern=no
+local puncs_postfix     = 'postfix'     -- 後置省略記号，kern=no
+local puncs_dakuten     = 'dakuten'     -- 浊点（额外保留）
+local puncs_no          = 'puncs_no'    -- 非标点的可视结点
 
--- 所有标点
-local puncs = {
-    -- 左半标号
-    [0x2018] = puncs_left_sign, -- ‘
-    [0x201C] = puncs_left_sign, -- “
-    [0x3008] = puncs_left_sign, -- 〈
-    [0x300A] = puncs_left_sign, -- 《
-    [0x3010] = puncs_left_sign, -- 【
-    [0x3014] = puncs_left_sign, -- 〔
-    [0xFF08] = puncs_left_sign, -- （
-    [0xFF3B] = puncs_left_sign, -- ［
-    -- ext
-    [0x300C] = puncs_left_sign, -- 「
-    [0x300E] = puncs_left_sign, -- 『
-    [0x3016] = puncs_left_sign, -- 〖
-    [0xFF5B] = puncs_left_sign, -- ｛
-
-    -- 补：左半标号
-    [0x3018] = puncs_left_sign, -- 〘  [补 全角宽]
-    [0x301A] = puncs_left_sign, -- 〚  [补 全角宽]
-    [0x301D] = puncs_left_sign, -- 〝  [补 全角宽]
---  [0xFF62] = puncs_left_sign, -- ｢  [补 半角]
---  [0xFF5F] = puncs_left_sign, -- ｟  [补 全角]
---  [0x00AB] = puncs_left_sign, -- «  [补 非全半]
---  [0x2039] = puncs_left_sign, -- ‹  [补 非全半]
---  [0xFE17] = puncs_left_sign, -- ︗  [补 全角宽]
---  [0xFE35] = puncs_left_sign, -- ︵  [补 全角宽]
---  [0xFE37] = puncs_left_sign, -- ︷  [补 全角宽]
---  [0xFE39] = puncs_left_sign, -- ︹  [补 全角宽]
---  [0xFE3B] = puncs_left_sign, -- ︻  [补 全角宽]
---  [0xFE3D] = puncs_left_sign, -- ︽  [补 全角宽]
---  [0xFE3F] = puncs_left_sign, -- ︿  [补 全角宽]
---  [0xFE41] = puncs_left_sign, -- ﹁  [补 全角宽]
---  [0xFE43] = puncs_left_sign, -- ﹃  [补 全角宽]
-
-    -- 右半标号
-    [0x2019] = puncs_right_sign, -- ’
-    [0x201D] = puncs_right_sign, -- ”
-    [0x3009] = puncs_right_sign, -- 〉
-    [0x300B] = puncs_right_sign, -- 》
-    [0x3011] = puncs_right_sign, -- 】
-    [0x3015] = puncs_right_sign, -- 〕
-    [0xFF09] = puncs_right_sign, -- ）
-    [0xFF3D] = puncs_right_sign, -- ］
-    -- ext
-    [0x300D] = puncs_right_sign, -- 」
-    [0x300F] = puncs_right_sign, -- 』
-    [0x3017] = puncs_right_sign, -- 〗
-    [0xFF5D] = puncs_right_sign, -- ｝
-
-    -- 补：右半标号
-    [0x3019] = puncs_right_sign, -- 〙  [补 全角宽]
-    [0x301B] = puncs_right_sign, -- 〛  [补 全角宽]
-    [0x301E] = puncs_right_sign, -- 〞  [补 全角宽]
-    [0x301F] = puncs_right_sign, -- 〟  [补 全角宽]
---  [0xFF63] = puncs_right_sign, -- ｣  [补 半角]
---  [0xFF60] = puncs_right_sign, -- ｠  [补 全角]
---  [0x00BB] = puncs_right_sign, -- »  [补 非全半]
---  [0x203A] = puncs_right_sign, -- ›  [补 非全半]
---  [0xFE18] = puncs_right_sign, -- ︘  [补 全角宽]
---  [0xFE36] = puncs_right_sign, -- ︶  [补 全角宽]
---  [0xFE38] = puncs_right_sign, -- ︸  [补 全角宽]
---  [0xFE3A] = puncs_right_sign, -- ︺  [补 全角宽]
---  [0xFE3C] = puncs_right_sign, -- ︼  [补 全角宽]
---  [0xFE3E] = puncs_right_sign, -- ︾  [补 全角宽]
---  [0xFE40] = puncs_right_sign, -- ﹀  [补 全角宽]
---  [0xFE42] = puncs_right_sign, -- ﹂  [补 全角宽]
---  [0xFE44] = puncs_right_sign, -- ﹄  [补 全角宽]
-
-    -- 句内点号
-    [0x3001] = puncs_inner_point,   -- 、
-    [0xFF0C] = puncs_inner_point,   -- ，
-    [0xFF1A] = puncs_inner_point,   -- ：
-    [0xFF1B] = puncs_inner_point,   -- ；
-    -- 补
-    [0xFE10] = puncs_inner_point,   -- ︐  [补 全角宽]
-    [0xFE11] = puncs_inner_point,   -- ︑  [补 全角宽]
-    [0xFE13] = puncs_inner_point,   -- ︓  [补 全角宽]
-    [0xFE14] = puncs_inner_point,   -- ︔  [补 全角宽]
-
-    -- 句末点号
-    [0xFF01] = puncs_ending_point,   -- ！
-    [0xFF1F] = puncs_ending_point,   -- ？
-    [0x3002] = puncs_ending_point,   -- 。
-    -- ext
-    [0xFF0E] = puncs_ending_point,   -- ．
-    -- 补
---  [0xFE12] = puncs_ending_point,   -- ︒  [补 全角宽]
---  [0xFE15] = puncs_ending_point,   -- ︕  [补 全角宽]
---  [0xFE16] = puncs_ending_point,   -- ︖  [补 全角宽]
-    [0x203C] = puncs_ending_point,   -- ‼  [补 全角宽]
-    [0x2047] = puncs_ending_point,   -- ⁇  [补 全角宽]
-    [0x2048] = puncs_ending_point,   -- ⁈  [补 全角宽]
-    [0x2049] = puncs_ending_point,   -- ⁉  [补 全角宽]
-
-    -- 省略号
-    [0x2026] = puncs_ellipsis, -- …
---  [0x2025] = puncs_ellipsis, -- ‥  [补 全角宽]
---  [0xFE19] = puncs_ellipsis, -- ︙  [补 全角宽]
---  [0x22EF] = puncs_ellipsis, -- ⋯  [补 非全半]
---  [0x22EE] = puncs_ellipsis, -- ⋮  [补 非全半]
---  [0x22F1] = puncs_ellipsis, -- ⋱  [补 非全半]
-
-    -- 破折号
-    [0x2014] = puncs_dash, -- — 一字线，兼puncs_full_junction
-    [0x2015] = puncs_dash, -- ―  [补 全角宽]
-    [0x2500] = puncs_dash, -- ─  [补 非全半]
-    [0xFE31] = puncs_dash, -- ︱  [补 全角宽]
-    [0xFE32] = puncs_dash, -- ︲  [补 全角宽]
---  [0x2010] = puncs_dash, -- ‐  [补 非全半]
---  [0x2011] = puncs_dash, -- ‑  [补 非全半]
---  [0x2013] = puncs_dash, -- –  [补 非全半]
---  [0x2212] = puncs_dash, -- −  [补 非全半]
-    [0xFF0D] = puncs_dash, -- －  [补 全角]
-
-    -- 全角连接号
-    [0xff5e] = puncs_full_junction, -- ～ 一字线
-    [0x301C] = puncs_full_junction, -- 〜  [补 全角宽]
-    [0x3030] = puncs_full_junction, -- 〰  [补 全角宽]
-    [0x30FC] = puncs_long_vowel,    -- ー  [补 全角宽]
---  [0xFF70] = puncs_long_vowel,    -- ｰ  [补 半角]
-    [0x30A0] = puncs_full_junction, -- ゠  [补 全角宽]
-
-    -- 半角连接号
---  [0x00b7] = puncs_half_junction, -- ·   MIDDLE DOT
---  不处理半角字符
---  [0x002D] = puncs_half_junction, -- -   Hyphen-Minus. Will there be any side effects?
---  [0x002F] = puncs_half_junction, -- /   Solidus
-    [0xff0f] = puncs_half_junction, -- ／   Solidus
-    [0x30FB] = puncs_inner_point, -- ・  [补 全角宽]
---  [0xFF65] = puncs_inner_point, -- ･  [补 半角]
---  [0x00B7] = puncs_inner_point, -- ·  [补 半角]
---  [0x2027] = puncs_inner_point, -- ‧  [补 非全半]
-
-    -- 补：重复符号 / 叠字 / 浊点（行頭禁则）
-    [0x3005] = puncs_repeat_sign, -- 々  [补 全角宽]
-    [0x3006] = puncs_repeat_sign, -- 〆  [补 全角宽]
-    [0x303B] = puncs_repeat_sign, -- 〻  [补 全角宽]
-    [0x309D] = puncs_repeat_sign, -- ゝ  [补 全角宽]
-    [0x309E] = puncs_repeat_sign, -- ゞ  [补 全角宽]
-    [0x30FD] = puncs_repeat_sign, -- ヽ  [补 全角宽]
-    [0x30FE] = puncs_repeat_sign, -- ヾ  [补 全角宽]
-    [0x309B] = puncs_dakuten,     -- ゛  [补 全角宽]
-    [0x309C] = puncs_dakuten,     -- ゜  [补 全角宽]
---  [0xFF9E] = puncs_dakuten,     -- ﾞ  [补 半角]
---  [0xFF9F] = puncs_dakuten,     -- ﾟ  [补 半角]
---  [0x3099] = puncs_dakuten,     -- 组合浊点  [补 组合]
---  [0x309A] = puncs_dakuten,     -- 组合半浊点  [补 组合]
- 
-    -- 补：半角 / 竖排兼容标点
---  [0xFF61] = puncs_ending_point, -- ｡  [补 半角]
---  [0xFF64] = puncs_inner_point,  -- ､  [补 半角]
-    --  注意 0xFF65 已作为中点 0xFF70 已作为长音 0xFF62 / 0xFF63 / 0xFF5F / 0xFF60 已加
-
-    -- 补：其他可能需要的全角符号
-    [0xFF3C] = puncs_half_junction, -- ＼  [补 全角]
-    [0xFF5C] = puncs_half_junction, -- ｜  [补 全角]
+-- 各类别的默认断行罚值与是否参与标点字形处理
+local class_defaults = {
+    [puncs_open]        = { pre = 0,     post = 10000, kern = true  },
+    [puncs_close]       = { pre = 10000, post = 0,     kern = true  },
+    [puncs_hyphen]      = { pre = 10000, post = 0,     kern = true  },
+    [puncs_separator]   = { pre = 10000, post = 0,     kern = true  },
+    [puncs_middle]      = { pre = 10000, post = 0,     kern = true  },
+    [puncs_fullstop]    = { pre = 10000, post = 0,     kern = true  },
+    [puncs_comma]       = { pre = 10000, post = 0,     kern = true  },
+    [puncs_inseparable] = { pre = 10000, post = 10000, kern = true  },
+    [puncs_iteration]   = { pre = 10000, post = 0,     kern = false },
+    [puncs_longvowel]   = { pre = 10000, post = 0,     kern = false },
+    [puncs_smallkana]   = { pre = 10000, post = 0,     kern = false },
+    [puncs_prefix]      = { pre = 0,     post = 10000, kern = false },
+    [puncs_postfix]     = { pre = 10000, post = 0,     kern = false },
+    [puncs_dakuten]     = { pre = 10000, post = 0,     kern = true  },
 }
+
+-- 所有字符的类别映射
+local puncs = {
+    -- 始め括弧類
+    [0x2018] = puncs_open, -- ‘
+    [0x201C] = puncs_open, -- “
+    [0x00AB] = puncs_open, -- «
+    [0x2985] = puncs_open, -- ｟
+    [0x3008] = puncs_open, -- 〈
+    [0x300A] = puncs_open, -- 《
+    [0x300C] = puncs_open, -- 「
+    [0x300E] = puncs_open, -- 『
+    [0x3010] = puncs_open, -- 【
+    [0x3014] = puncs_open, -- 〔
+    [0x3016] = puncs_open, -- 〖
+    [0x3018] = puncs_open, -- 〘
+    [0x301A] = puncs_open, -- 〚
+    [0x301D] = puncs_open, -- 〝
+    [0xFF08] = puncs_open, -- （
+    [0xFF3B] = puncs_open, -- ［
+    [0xFF5B] = puncs_open, -- ｛
+    [0x0028] = puncs_open, -- ( 半角
+    [0x005B] = puncs_open, -- [ 半角
+    [0x007B] = puncs_open, -- { 半角
+    [0xFF62] = puncs_open, -- ｢ 半角
+--  [0x2039] = puncs_open, -- ‹  [补 非全半]
+--  [0xFE17] = puncs_open, -- ︗  [补 全角宽]
+--  [0xFE35] = puncs_open, -- ︵  [补 全角宽]
+--  [0xFE37] = puncs_open, -- ︷  [补 全角宽]
+--  [0xFE39] = puncs_open, -- ︹  [补 全角宽]
+--  [0xFE3B] = puncs_open, -- ︻  [补 全角宽]
+--  [0xFE3D] = puncs_open, -- ︽  [补 全角宽]
+--  [0xFE3F] = puncs_open, -- ︿  [补 全角宽]
+--  [0xFE41] = puncs_open, -- ﹁  [补 全角宽]
+--  [0xFE43] = puncs_open, -- ﹃  [补 全角宽]
+
+    -- 終わり括弧類
+    [0x2019] = puncs_close, -- ’
+    [0x201D] = puncs_close, -- ”
+    [0x00BB] = puncs_close, -- »
+    [0x2986] = puncs_close, -- ｠
+    [0x3009] = puncs_close, -- 〉
+    [0x300B] = puncs_close, -- 》
+    [0x300D] = puncs_close, -- 」
+    [0x300F] = puncs_close, -- 』
+    [0x3011] = puncs_close, -- 】
+    [0x3015] = puncs_close, -- 〕
+    [0x3017] = puncs_close, -- 〗
+    [0x3019] = puncs_close, -- 〙
+    [0x301B] = puncs_close, -- 〛
+    [0x301E] = puncs_close, -- 〞
+    [0x301F] = puncs_close, -- 〟
+    [0xFF09] = puncs_close, -- ）
+    [0xFF3D] = puncs_close, -- ］
+    [0xFF5D] = puncs_close, -- ｝
+    [0x0029] = puncs_close, -- ) 半角
+    [0x005D] = puncs_close, -- ] 半角
+    [0x007D] = puncs_close, -- } 半角
+    [0xFF63] = puncs_close, -- ｣ 半角
+--  [0x203A] = puncs_close, -- ›  [补 非全半]
+--  [0xFE18] = puncs_close, -- ︘  [补 全角宽]
+--  [0xFE36] = puncs_close, -- ︶  [补 全角宽]
+--  [0xFE38] = puncs_close, -- ︸  [补 全角宽]
+--  [0xFE3A] = puncs_close, -- ︺  [补 全角宽]
+--  [0xFE3C] = puncs_close, -- ︼  [补 全角宽]
+--  [0xFE3E] = puncs_close, -- ︾  [补 全角宽]
+--  [0xFE40] = puncs_close, -- ﹀  [补 全角宽]
+--  [0xFE42] = puncs_close, -- ﹂  [补 全角宽]
+--  [0xFE44] = puncs_close, -- ﹄  [补 全角宽]
+
+    -- ハイフン類
+    [0x2010] = puncs_hyphen, -- ‐
+    [0x2013] = puncs_hyphen, -- –
+    [0xFF5E] = puncs_hyphen, -- ～
+    [0x301C] = puncs_hyphen, -- 〜
+    [0x3030] = puncs_hyphen, -- 〰
+    [0x30A0] = puncs_hyphen, -- ゠
+    [0xFF0F] = puncs_hyphen, -- ／
+    [0xFF3C] = puncs_hyphen, -- ＼
+    [0xFF5C] = puncs_hyphen, -- ｜
+    [0x002D] = puncs_hyphen, -- - 半角
+    [0x002F] = puncs_hyphen, -- / 半角
+    [0x005C] = puncs_hyphen, -- \ 半角
+    [0x007C] = puncs_hyphen, -- | 半角
+    [0x007E] = puncs_hyphen, -- ~ 半角
+    [0xFF70] = puncs_hyphen, -- ｰ 半角
+--  [0x2011] = puncs_hyphen, -- ‑  [补 非全半]
+--  [0x2212] = puncs_hyphen, -- −  [补 非全半]
+
+    -- 区切り約物
+    [0xFF01] = puncs_separator, -- ！
+    [0xFF1F] = puncs_separator, -- ？
+    [0x203C] = puncs_separator, -- ‼
+    [0x2047] = puncs_separator, -- ⁇
+    [0x2048] = puncs_separator, -- ⁈
+    [0x2049] = puncs_separator, -- ⁉
+    [0x0021] = puncs_separator, -- ! 半角
+    [0x003F] = puncs_separator, -- ? 半角
+
+    -- 中点類
+    [0x30FB] = puncs_middle, -- ・
+    [0xFF1A] = puncs_middle, -- ：
+    [0xFF1B] = puncs_middle, -- ；
+    [0xFE13] = puncs_middle, -- ︓
+    [0xFE14] = puncs_middle, -- ︔
+    [0x003A] = puncs_middle, -- : 半角
+    [0x003B] = puncs_middle, -- ; 半角
+    [0x00B7] = puncs_middle, -- · 半角
+    [0xFF65] = puncs_middle, -- ･ 半角
+--  [0x2027] = puncs_middle, -- ‧  [补 非全半]
+
+    -- 句点類
+    [0x3002] = puncs_fullstop, -- 。
+    [0xFF0E] = puncs_fullstop, -- ．
+    [0x002E] = puncs_fullstop, -- . 半角
+    [0xFF61] = puncs_fullstop, -- ｡ 半角
+--  [0xFE12] = puncs_fullstop, -- ︒  [补 全角宽]
+--  [0xFE15] = puncs_fullstop, -- ︕  [补 全角宽]
+--  [0xFE16] = puncs_fullstop, -- ︖  [补 全角宽]
+
+    -- 読点類
+    [0x3001] = puncs_comma, -- 、
+    [0xFF0C] = puncs_comma, -- ，
+    [0xFE10] = puncs_comma, -- ︐
+    [0xFE11] = puncs_comma, -- ︑
+    [0x002C] = puncs_comma, -- , 半角
+    [0xFF64] = puncs_comma, -- ､ 半角
+
+    -- 分離禁止文字
+    [0x2014] = puncs_inseparable, -- —
+    [0x2015] = puncs_inseparable, -- ―
+    [0x2500] = puncs_inseparable, -- ─
+    [0xFE31] = puncs_inseparable, -- ︱
+    [0xFE32] = puncs_inseparable, -- ︲
+    [0xFF0D] = puncs_inseparable, -- －
+    [0x2026] = puncs_inseparable, -- …
+    [0x2025] = puncs_inseparable, -- ‥
+    [0x3033] = puncs_inseparable, -- 〳
+    [0x3034] = puncs_inseparable, -- 〴
+    [0x3035] = puncs_inseparable, -- 〵
+--  [0xFE19] = puncs_inseparable, -- ︙  [补 全角宽]
+--  [0x22EF] = puncs_inseparable, -- ⋯  [补 非全半]
+--  [0x22EE] = puncs_inseparable, -- ⋮  [补 非全半]
+--  [0x22F1] = puncs_inseparable, -- ⋱  [补 非全半]
+
+    -- 繰返し記号（kern=no）
+    [0x3005] = puncs_iteration, -- 々
+    [0x3006] = puncs_iteration, -- 〆
+    [0x303B] = puncs_iteration, -- 〻
+    [0x309D] = puncs_iteration, -- ゝ
+    [0x309E] = puncs_iteration, -- ゞ
+    [0x30FD] = puncs_iteration, -- ヽ
+    [0x30FE] = puncs_iteration, -- ヾ
+
+    -- 長音記号（kern=no）
+    [0x30FC] = puncs_longvowel, -- ー
+
+    -- 小書きの仮名（kern=no）
+    [0x3041] = puncs_smallkana, -- ぁ
+    [0x3043] = puncs_smallkana, -- ぃ
+    [0x3045] = puncs_smallkana, -- ぅ
+    [0x3047] = puncs_smallkana, -- ぇ
+    [0x3049] = puncs_smallkana, -- ぉ
+    [0x3063] = puncs_smallkana, -- っ
+    [0x3083] = puncs_smallkana, -- ゃ
+    [0x3085] = puncs_smallkana, -- ゅ
+    [0x3087] = puncs_smallkana, -- ょ
+    [0x308E] = puncs_smallkana, -- ゎ
+    [0x3095] = puncs_smallkana, -- ゕ
+    [0x3096] = puncs_smallkana, -- ゖ
+    [0x30A1] = puncs_smallkana, -- ァ
+    [0x30A3] = puncs_smallkana, -- ィ
+    [0x30A5] = puncs_smallkana, -- ゥ
+    [0x30A7] = puncs_smallkana, -- ェ
+    [0x30A9] = puncs_smallkana, -- ォ
+    [0x30C3] = puncs_smallkana, -- ッ
+    [0x30E3] = puncs_smallkana, -- ャ
+    [0x30E5] = puncs_smallkana, -- ュ
+    [0x30E7] = puncs_smallkana, -- ョ
+    [0x30EE] = puncs_smallkana, -- ヮ
+    [0x30F5] = puncs_smallkana, -- ヵ
+    [0x30F6] = puncs_smallkana, -- ヶ
+
+    -- 前置省略記号（kern=no）
+    [0xFFE5] = puncs_prefix, -- ￥
+    [0xFFE1] = puncs_prefix, -- ￡
+    [0xFF04] = puncs_prefix, -- ＄
+    [0xFF03] = puncs_prefix, -- ＃
+    [0x20AC] = puncs_prefix, -- €
+    [0x2116] = puncs_prefix, -- №
+
+    -- 後置省略記号（kern=no）
+    [0x00B0] = puncs_postfix, -- °
+    [0x2032] = puncs_postfix, -- ′
+    [0x2033] = puncs_postfix, -- ″
+    [0x2103] = puncs_postfix, -- ℃
+    [0x00A2] = puncs_postfix, -- ¢
+    [0x2030] = puncs_postfix, -- ‰
+    [0x2113] = puncs_postfix, -- ℓ
+    [0x33CB] = puncs_postfix, -- ㏋
+    [0x3303] = puncs_postfix, -- ㌃
+    [0x330D] = puncs_postfix, -- ㌍
+    [0x3314] = puncs_postfix, -- ㌔
+    [0x3318] = puncs_postfix, -- ㌘
+    [0x3322] = puncs_postfix, -- ㌢
+    [0x3323] = puncs_postfix, -- ㌣
+    [0x3326] = puncs_postfix, -- ㌦
+    [0x3327] = puncs_postfix, -- ㌧
+    [0x332B] = puncs_postfix, -- ㌫
+    [0x3336] = puncs_postfix, -- ㌶
+    [0x333B] = puncs_postfix, -- ㌻
+    [0x3349] = puncs_postfix, -- ㍉
+    [0x334A] = puncs_postfix, -- ㍊
+    [0x334D] = puncs_postfix, -- ㍍
+    [0x3351] = puncs_postfix, -- ㍑
+    [0x3357] = puncs_postfix, -- ㍗
+    [0x338E] = puncs_postfix, -- ㎎
+    [0x338F] = puncs_postfix, -- ㎏
+    [0x339C] = puncs_postfix, -- ㎜
+    [0x339D] = puncs_postfix, -- ㎝
+    [0x339E] = puncs_postfix, -- ㎞
+    [0x33A1] = puncs_postfix, -- ㎡
+    [0x33C4] = puncs_postfix, -- ㏄
+
+    -- 浊点（额外保留）
+    [0x309B] = puncs_dakuten, -- ゛
+    [0x309C] = puncs_dakuten, -- ゜
+    [0xFF9E] = puncs_dakuten, -- ﾞ 半角
+    [0xFF9F] = puncs_dakuten, -- ﾟ 半角
+--  [0x3099] = puncs_dakuten, -- 组合浊点  [补 组合]
+--  [0x309A] = puncs_dakuten, -- 组合半浊点  [补 组合]
+}
+
+-- 小片假名扩展 ㇰ–ㇿ (U+31F0–U+31FF)
+for cp = 0x31F0, 0x31FF do
+    puncs[cp] = puncs_smallkana
+end
 
 -- 加空的组合与数量
 local inserting_space = {
     -- 开明
     [kaiming] = {
-        [puncs_ending_point] =   {puncs_left_sign = 1,  --。《
-                                  puncs_no        = 1}, --。囗
+        [puncs_separator] = { [puncs_open] = 1,   --！《
+                              [puncs_no]   = 1 }, --！囗
+        [puncs_fullstop]  = { [puncs_open] = 1,   --。《
+                              [puncs_no]   = 1 }, --。囗
     },
     -- 全角
     [quanjiao] = {
-        [puncs_no]           =   {puncs_left_sign = 1}, --囗《
-        [puncs_right_sign]   =   {puncs_left_sign = 1,  --》《
-                                  puncs_no        = 1}, --》囗
-        [puncs_inner_point]  =   {puncs_left_sign = 1,  --、《
-                                  puncs_no        = 1}, --、囗
-        [puncs_ending_point] =   {puncs_left_sign = 1,  --。《
-                                  puncs_no        = 1}, --。囗
+        [puncs_no]        = { [puncs_open] = 1 }, --囗《
+        [puncs_close]     = { [puncs_open] = 1,   --》《
+                              [puncs_no]   = 1 }, --》囗
+        [puncs_middle]    = { [puncs_open] = 1,   --・《
+                              [puncs_no]   = 1 }, --・囗
+        [puncs_comma]     = { [puncs_open] = 1,   --、《
+                              [puncs_no]   = 1 }, --、囗
+        [puncs_separator] = { [puncs_open] = 1,   --！《
+                              [puncs_no]   = 1 }, --！囗
+        [puncs_fullstop]  = { [puncs_open] = 1,   --。《
+                              [puncs_no]   = 1 }, --。囗
     },
+}
+
+-- japanese 沿用 quanjiao，仅把 middle 的加空改为前后各 0.25em：
+-- 压缩后的半角字形占 0.5em，左右各补 0.25em，总占位仍为 1em。
+do
+    local src = inserting_space[quanjiao]
+    local dst = {}
+    for k, v in pairs(src) do
+        if type(v) == "table" then
+            dst[k] = {}
+            for k2, v2 in pairs(v) do
+                dst[k][k2] = v2
+            end
+        else
+            dst[k] = v
+        end
+    end
+    dst[puncs_no][puncs_middle] = 0.5
+    dst[puncs_middle] = {
+        [puncs_open] = 0.5, -- ・《
+        [puncs_no]   = 0.5, -- ・囗
+    }
+    inserting_space[japanese] = dst
+end
+
+-- quanjiao 下仅此字符改为前后均分加空（其他 middle 仍只在后面加空）
+local centered_quanjiao_chars = {
+    [0x30FB] = true, -- ・
+    [0x00B7] = true, -- · 半角
+    [0xFF65] = true, -- ･ 半角
 }
 
 -- 竖排时要旋转的标点/竖排标点（装在hlist中）
@@ -386,7 +565,7 @@ local puncs_to_hangjian = {
 -- 全角标点
 local full_quad_puncs = {
     [0x2026] = true, -- …
-    [0x2014] = true, -- — 半字线，兼puncs_full_junction
+    [0x2014] = true, -- — 半字线
     [0xff5e] = true, -- ～ 半字线
     [0xff0f] = true, -- ／   Solidus
 }
@@ -398,25 +577,19 @@ local v_full_quad_puncs = {
     [0xFF1F] = true,   -- ？
 }
 
--- 短类别名 → 完整类别名映射（供 add_to_class 与 setup_chars 共用）
-local puncs_class_map = {
-    left     = puncs_left_sign,
-    right    = puncs_right_sign,
-    inner    = puncs_inner_point,
-    ending   = puncs_ending_point,
-    ellipsis = puncs_ellipsis,
-    dash     = puncs_dash,
-    full     = puncs_full_junction,
-    half     = puncs_half_junction,
+-- 行尾可凸排/压缩的默认类别：
+--   右标号、中点/逗号类、区切り約物、句点类
+local protrude_right_classes = {
+    [puncs_close]     = true,
+    [puncs_separator] = true,
+    [puncs_middle]    = true,
+    [puncs_fullstop]  = true,
+    [puncs_comma]     = true,
 }
 
--- 行尾可凸排/压缩的默认类别：
---   右标号（》」））、句内点号（、，：；）、句末点号（。！？）、省略号（…）
-local protrude_right_classes = {
-    [puncs_right_sign]   = true,
-    [puncs_inner_point]  = true,
-    [puncs_ending_point] = true,
-    [puncs_ellipsis]     = true,
+-- 合并在 inseparable 中但需要单独保留行尾凸排的字符
+local protrude_right_chars = {
+    [0x2026] = true, -- …
 }
 
 -- 缓存统计
@@ -453,6 +626,15 @@ end
 local function opt_bool(val)
     if val == nil then return nil end
     return bool_val(val)
+end
+
+-- 占位角数必须是正数；0 不再作为“跳过 kerning”的哨兵
+local function positive_quad(val)
+    if val == nil or val == "" then return nil end
+    local n = tonumber(val)
+    if n and n > 0 then return n end
+    print("[zhpunc] warning: quad must be a positive number, ignored: " .. tostring(val))
+    return nil
 end
 
 local subtype_names = {
@@ -518,10 +700,6 @@ local function short(n)
     elseif id == node.id"dir" then return "<dir>"
     elseif id == node.id"adjust" then return "<adjust>"
     else return "<id=" .. tostring(id) .. ">" end
-end
-
-local function resolve_class(raw)
-    return puncs_class_map[raw] or raw
 end
 
 -- 获取字体的稳定缓存key（字体名称+字号）
@@ -592,17 +770,6 @@ local function refresh_templates(f, cfg)
         xkanji_glue = nil
     end
 
-    if thirddata.zhpunc.debug_pangu then
-        print(string.format(
-            "[Pangu] ref-font=%s quad=%d | k=%d/%d/%d x=%d/%d/%d",
-            tostring(f), quads[f] or -1,
-            kanji_glue  and kanji_glue_template.width   or -1,
-            kanji_glue  and kanji_glue_template.stretch or -1,
-            kanji_glue  and kanji_glue_template.shrink  or -1,
-            xkanji_glue and xkanji_glue_template.width   or -1,
-            xkanji_glue and xkanji_glue_template.stretch or -1,
-            xkanji_glue and xkanji_glue_template.shrink  or -1))
-    end
 end
 
 local function is_chinesechar(c)
@@ -629,6 +796,26 @@ local function is_chinesechar(c)
         or (c >= 0x2F800 and c <= 0x2FA1F)    -- CJK 兼容表意文字补充
 end
 
+-- 统一的西文字符判定：返回 "letter" / "digit" / nil
+local function west_script(c)
+    if (c >= 0x41 and c <= 0x5A)          -- A-Z
+        or (c >= 0x61 and c <= 0x7A)      -- a-z
+        or (c >= 0xC0 and c <= 0x24F)     -- 拉丁扩展 A/B
+        or (c >= 0x1E00 and c <= 0x1EFF)  -- 拉丁扩展附加
+        or (c >= 0x0370 and c <= 0x03FF)  -- 希腊
+        or (c >= 0x0400 and c <= 0x04FF)  -- 西里尔
+    then
+        return "letter"
+    end
+    if (c >= 0x30 and c <= 0x39)          -- 0-9
+        or (c >= 0xF63A and c <= 0xF641)  -- PUA 映射 2-9（pnum）
+        or c == 0xF6DC                    -- PUA 映射 1（pnum）
+    then
+        return "digit"
+    end
+    return nil
+end
+
 -- shift 分类（ybaselineshift 用，和插胶完全无关）
 -- 返回 "letter" / "digit" / "punct" / false
 -- 三类行为相同：都是 n.yoffset += amount，返回值只用于 debug 标签和统计。
@@ -638,19 +825,9 @@ end
 -- 只是按“字母最常见、数字次之、标点最后”排，读起来顺。
 local function is_shift_class(c)
     -- 西文字母：A-Z、a-z、拉丁扩展 A/B、拉丁扩展附加
-    if (c >= 0x41 and c <= 0x5A)
-        or (c >= 0x61 and c <= 0x7A)
-        or (c >= 0xC0 and c <= 0x24F)
-        or (c >= 0x1E00 and c <= 0x1EFF) then
-        return "letter"
-    end
-
     -- 数字：ASCII 0-9，外加 PUA 映射（pnum 开启后数字映射到 PUA）
-    if (c >= 0x30 and c <= 0x39)
-        or (c >= 0xF63A and c <= 0xF641)   -- PUA 映射的 2-9
-        or c == 0xF6DC then                -- PUA 映射的 1
-        return "digit"
-    end
+    local w = west_script(c)
+    if w then return w end            -- "letter" / "digit"
 
     -- 常见西文标点：ASCII 标点区间 + 弯引号、破折号、省略号
     if (c >= 0x21 and c <= 0x2F)           -- ! " # $ % & ' ( ) * + , - . /
@@ -750,15 +927,7 @@ local function strong_script(c)
     then
         return "cjk"
     end
-    if (c >= 0x41 and c <= 0x5A)
-        or (c >= 0x61 and c <= 0x7A)
-        or (c >= 0xC0 and c <= 0x24F)
-        or (c >= 0x1E00 and c <= 0x1EFF)
-        or (c >= 0x0370 and c <= 0x03FF)   -- 希腊
-        or (c >= 0x0400 and c <= 0x04FF)   -- 西里尔
-    then
-        return "latin"
-    end
+    if west_script(c) == "letter" then return "latin" end
     return nil
 end
 
@@ -786,7 +955,7 @@ local function heuristic_quote_style(n, c, stack)
         if s == "cjk"   then return false end
     elseif quote_right[c] then
         local open = quote_pair[c]
-        if open then
+        if open and stack then
             for i = #stack, 1, -1 do
                 if stack[i].char == open then
                     return stack[i].style
@@ -834,28 +1003,35 @@ local function node_quote_style(n)
     return nil
 end
 
-local function is_latin_quote(n)
-    return node_quote_style(n) == true
-end
-
 -- 供测试/调试读取引号策略
 function thirddata.zhpunc.quote_style(n)
     return node_quote_style(n)
 end
 
 local function process_quote_list(head)
-    local stack = {}
+    -- 惰性创建：没有左引号的列表不分配栈表。
+    local stack
     local n = head
     while n do
+        local id = n.id
         local g
-        if n.id == glyph_id then
+        if id == glyph_id then
             g = n
-        elseif n.id == hlist_id then
+        elseif id == hlist_id then
             g = hlist_glyph(n)
+            if not g and n.list then
+                process_quote_list(n.list)
+            end
+        elseif id == disc_id then
+            local pre, post, replace = nuts_getdisc(n)
+            if pre     then process_quote_list(pre)     end
+            if post    then process_quote_list(post)    end
+            if replace then process_quote_list(replace) end
         end
         if g then
             local c = g.char
-            if quote_chars[c] then
+            -- 引号仅 5 个码位：先用整数范围过滤，避免给普通 CJK/西文字形查哈希表。
+            if (c == 0x0027 or (c >= 0x2018 and c <= 0x201D)) and quote_chars[c] then
                 local a = quote_attribute(n, g)
                 local style
                 if a == 1 then
@@ -897,8 +1073,9 @@ local function process_quote_list(head)
                 end
 
                 if quote_left[c] then
+                    if not stack then stack = {} end
                     stack[#stack + 1] = { char = c, style = style }
-                elseif quote_right[c] then
+                elseif quote_right[c] and stack then
                     local open = quote_pair[c]
                     for i = #stack, 1, -1 do
                         if stack[i].char == open then
@@ -908,20 +1085,13 @@ local function process_quote_list(head)
                     end
                 end
             end
-        elseif n.id == disc_id then
-            local pre, post, replace = nuts_getdisc(n)
-            if pre     then process_quote_list(pre)     end
-            if post    then process_quote_list(post)    end
-            if replace then process_quote_list(replace) end
-        elseif n.id == hlist_id and n.list then
-            process_quote_list(n.list)
         end
         n = n.next
     end
 end
 
 function thirddata.zhpunc.process_quotes(head)
-    if not thirddata.zhpunc.enabled then
+    if not zhpunc.punctuation_enabled then
         return head, true
     end
     process_quote_list(head)
@@ -948,12 +1118,6 @@ local function cleanup_cache()
         end
     end
 
-    if thirddata.zhpunc.debug then
-        print(string.format("[zhpunc] cleanup_cache: puncs_font entries=%d, fontdata entries=%d, reaped=%d",
-            (function() local n=0 for _ in next, puncs_font do n=n+1 end return n end)(),
-            (function() local n=0 for _ in next, fontdata do n=n+1 end return n end)(),
-            reaped))
-    end
     return reaped
 end
 
@@ -987,64 +1151,170 @@ end
 local function is_protrude_left_punc(char)
     local v = user_protrude_left[char]
     if v ~= nil then return v end
-    return get_punc_class(char) == puncs_left_sign
+    return get_punc_class(char) == puncs_open
 end
 
 local function is_protrude_right_punc(char)
     local v = user_protrude_right[char]
     if v ~= nil then return v end
+    if protrude_right_chars[char] then return true end
     return protrude_right_classes[get_punc_class(char)] or false
 end
 
-local function is_prohibited_start_punc(char)
-    local v = user_prohibited_start[char]
-    if v ~= nil then return v end
-    local class = get_punc_class(char)
-    return class == puncs_right_sign
-        or class == puncs_inner_point
-        or class == puncs_ending_point
-        or class == puncs_repeat_sign
-        or class == puncs_dakuten
+local function class_prebreak_penalty(class)
+    local props = zhpunc.user_classes[class]
+    if props and props.prebreakpenalty ~= nil then
+        return props.prebreakpenalty
+    end
+    local defaults = class_defaults[class]
+    return defaults and defaults.pre or 0
 end
 
-local function is_prohibited_end_punc(char)
-    local v = user_prohibited_end[char]
+local function class_postbreak_penalty(class)
+    local props = zhpunc.user_classes[class]
+    if props and props.postbreakpenalty ~= nil then
+        return props.postbreakpenalty
+    end
+    local defaults = class_defaults[class]
+    return defaults and defaults.post or 0
+end
+
+local function class_kern_enabled(class)
+    local props = zhpunc.user_classes[class]
+    if props and props.kern ~= nil then
+        return props.kern
+    end
+    local defaults = class_defaults[class]
+    if defaults and defaults.kern ~= nil then
+        return defaults.kern
+    end
+    return true
+end
+
+-- ASCII / 半角标点默认只处理断行罚值，不做标点字形处理；
+-- 可用 \setuppunc[kern=yes] 单字符覆盖。
+local halfwidth_no_kern = {
+    [0x0021] = true, -- !
+    [0x0028] = true, -- (
+    [0x0029] = true, -- )
+    [0x002C] = true, -- ,
+    [0x002D] = true, -- -
+    [0x002E] = true, -- .
+    [0x002F] = true, -- /
+    [0x003A] = true, -- :
+    [0x003B] = true, -- ;
+    [0x003F] = true, -- ?
+    [0x005B] = true, -- [
+    [0x005C] = true, -- \
+    [0x005D] = true, -- ]
+    [0x007B] = true, -- {
+    [0x007C] = true, -- |
+    [0x007D] = true, -- }
+    [0x007E] = true, -- ~
+    [0x00B7] = true, -- ·
+    [0xFF61] = true, -- ｡
+    [0xFF62] = true, -- ｢
+    [0xFF63] = true, -- ｣
+    [0xFF64] = true, -- ､
+    [0xFF65] = true, -- ･
+    [0xFF70] = true, -- ｰ
+    [0xFF9E] = true, -- ﾞ
+    [0xFF9F] = true, -- ﾟ
+}
+
+local function char_kern_enabled(char, class)
+    local v = user_kern[char]
     if v ~= nil then return v end
-    return get_punc_class(char) == puncs_left_sign
+    if halfwidth_no_kern[char] then return false end
+    if not class then return false end
+    return class_kern_enabled(class)
+end
+
+local function get_prebreak_penalty(char, class)
+    local v = user_prebreakpenalty[char]
+    if v ~= nil then return v end
+    class = class or get_punc_class(char)
+    return class and class_prebreak_penalty(class) or 0
+end
+
+local function get_postbreak_penalty(char, class)
+    local v = user_postbreakpenalty[char]
+    if v ~= nil then return v end
+    class = class or get_punc_class(char)
+    return class and class_postbreak_penalty(class) or 0
+end
+
+-- 字符综合属性缓存：类别、盘古分类、字形处理开关、罚值等
+-- 所有修改用户配置的接口都会调用 clear_punc_cache() 失效
+local function build_char_info(char)
+    local class = get_punc_class(char)
+
+    local char_type
+    if char == 0 then
+        char_type = TYPE_NONE
+    elseif class then
+        char_type = TYPE_PUNCT
+    elseif is_chinesechar(char) then
+        char_type = TYPE_CJK
+    elseif west_script(char) then
+        char_type = TYPE_WEST
+    else
+        char_type = TYPE_OTHER
+    end
+
+    local kern = class and char_kern_enabled(char, class) or false
+    local punc_h, punc_v = false, false
+    if class and kern then
+        punc_h = 1
+        punc_v = is_rotate_punc(char) and 2 or 1
+    end
+
+    local pre_v = user_prebreakpenalty[char]
+    local pre_explicit = pre_v ~= nil
+    local pre = pre_explicit and pre_v
+        or (class and class_prebreak_penalty(class) or 0)
+    local post_v = user_postbreakpenalty[char]
+    local post_explicit = post_v ~= nil
+    local post = post_explicit and post_v
+        or (class and class_postbreak_penalty(class) or 0)
+
+    return {
+        class         = class or false,
+        type          = char_type,
+        kern          = kern,
+        punc_h        = punc_h,
+        punc_v        = punc_v,
+        pre           = pre,
+        pre_explicit  = pre_explicit,
+        post          = post,
+        post_explicit = post_explicit,
+    }
+end
+
+-- 字符属性缓存查询。
+-- 注意：process_all 和 is_punc 的高频路径会内联这里的缓存查询以减少函数调用；
+-- 若修改缓存结构、填充条件或失效方式，需同步检查这两处。
+local function get_char_info(char)
+    local info = char_info_cache[char]
+    if info == nil then
+        info = build_char_info(char)
+        char_info_cache[char] = info
+    end
+    return info
 end
 
 -- 清空缓存（用户配置变化 / 模式切换时调用）
 local function clear_punc_cache()
-    for k in next, is_punc_cache_h  do is_punc_cache_h[k]  = nil end
-    for k in next, is_punc_cache_v  do is_punc_cache_v[k]  = nil end
     for k in next, char_class_cache do char_class_cache[k] = nil end
     for k in next, char_type_cache  do char_type_cache[k]  = nil end
     for k in next, char_shift_cache do char_shift_cache[k] = nil end
-end
-
--- 仅依赖 char 与 appended 状态的查表
-local function is_punc_of_char(char)
-    local appended = thirddata.vtypeset.appended
-    local cache = appended and is_punc_cache_v or is_punc_cache_h
-    local v = cache[char]
-    if v ~= nil then return v end
-    
-    local result
-    if appended and is_rotate_punc(char) then
-        result = 2
-    elseif get_punc_class(char) then
-        result = 1
-    else
-        result = false
-    end
-    cache[char] = result
-    return result
+    for k in next, char_info_cache  do char_info_cache[k]  = nil end
 end
 
 -- 是标点结点
 -- @n: glyph | hlist
--- @return: false | 1 | 2 （不是标点 | 一般标点 | 将要旋转的标点）
-local function is_punc(n)
+-- @return: false | 1 | 2 （不是标点/不做标点处理 | 一般标点 | 将要旋转的标点）
+local function is_punc(n, info)
     local g
     if n.id == glyph_id then
         g = n
@@ -1052,9 +1322,21 @@ local function is_punc(n)
         g = hlist_glyph(n)
     end
     if not g then return false end
+    if not info then
+        -- 内联 get_char_info 的缓存查询，避免每个被检查的字形都多一次函数调用。
+        -- 缓存填充约定见 get_char_info，整体失效见 clear_punc_cache。
+        info = char_info_cache[g.char]
+        if info == nil then
+            info = get_char_info(g.char)
+        end
+    end
+    if not info.class then return false end
     -- 西文引号不参与中文标点处理（不 kern、不凸排、不占半角）
-    if quote_chars[g.char] and is_latin_quote(n) then return false end
-    return is_punc_of_char(g.char)
+    if quote_chars[g.char] and node_quote_style(n) == true then return false end
+    if thirddata.vtypeset.appended then
+        return info.punc_v
+    end
+    return info.punc_h
 end
 
 -- 是占几角结点
@@ -1064,11 +1346,11 @@ end
 local function get_punc_quad(n)
     local char = node_char(n)
     if not char then return nil end
-    if quote_chars[char] and is_latin_quote(n) then return nil end
+    if quote_chars[char] and node_quote_style(n) == true then return nil end
 
-    -- 1. 用户显式设置最优先
+    -- 1. 用户显式设置最优先（仅接受正数）
     local uq = user_quad_ref[char]
-    if uq ~= nil then return uq end
+    if uq and uq > 0 then return uq end
 
     -- 2. 内置全角表
     if full_quad_puncs[char] then return 1 end
@@ -1080,16 +1362,11 @@ local function get_punc_quad(n)
 end
 
 local right_sign_classes = {
-    [puncs_right_sign]   = true,
-    [puncs_inner_point]  = true,
-    [puncs_ending_point] = true,
-}
-
-local visible_node_ids = {
-    [hlist_id] = true,
-    [vlist_id] = true,
-    [rule_id ] = true,
-    [glyph_id] = true,
+    [puncs_close] = true,
+    [puncs_separator]     = true,
+    [puncs_middle]    = true,
+    [puncs_fullstop]     = true,
+    [puncs_comma]         = true,
 }
 
 -- 后一个可见节点是标点
@@ -1097,13 +1374,7 @@ local function next_punc(n)
     local next_n = n.next
     while next_n do
         local id = next_n.id
-        if id == glyph_id then
-            if is_punc(next_n) then
-                return next_n
-            else
-                return false
-            end
-        elseif id == hlist_id then
+        if id == glyph_id or id == hlist_id then
             if is_punc(next_n) then
                 return next_n
             else
@@ -1122,13 +1393,7 @@ local function prev_punc(n)
     local prev_n = n.prev
     while prev_n do
         local id = prev_n.id
-        if id == glyph_id then
-            if is_punc(prev_n) then
-                return prev_n
-            else
-                return false
-            end
-        elseif id == hlist_id then
+        if id == glyph_id or id == hlist_id then
             if is_punc(prev_n) then
                 return prev_n
             else
@@ -1146,10 +1411,10 @@ end
 local function punc_class(n)
     local c = node_char(n)
     if not c then return 0 end
-    if quote_chars[c] and is_latin_quote(n) then return 0 end
+    if quote_chars[c] and node_quote_style(n) == true then return 0 end
 
     local cls = get_punc_class(c)
-    if cls == puncs_left_sign then
+    if cls == puncs_open then
         return -1
     elseif right_sign_classes[cls] then
         return 1
@@ -1230,10 +1495,6 @@ local function insert_list_before(head, current, list, p_class,quad)
     return head, current
 end
 
-local function mark(tbl, char, val)
-    return tostring(val) .. (tbl[char] ~= nil and " (user)" or " (default)")
-end
-
 -- 计算、缓存并返回标点数据
 function thirddata.zhpunc.punc_data(n)
 
@@ -1250,16 +1511,15 @@ function thirddata.zhpunc.punc_data(n)
 
    -- 快速路径：缓存命中直接返回，避免重复的表操作和统计
     local cache_key = font_id_to_key[font_id]
-    if cache_key then
-        local font_cache = zhpunc.puncs_font[cache_key]
-        if font_cache then
-            local char_cache = font_cache[char]
-            if char_cache and next(char_cache) then
-                return char_cache
-            end
-        end
-    else
+    if not cache_key then
         cache_key = get_font_cache_key(font_id)
+    end
+    local font_cache = puncs_font[cache_key]
+    if font_cache then
+        local char_cache = font_cache[char]
+        if char_cache and next(char_cache) then
+            return char_cache
+        end
     end
 
     -- 左右实际kern
@@ -1289,10 +1549,8 @@ function thirddata.zhpunc.punc_data(n)
     if stats.access_count - stats.last_cleanup >= (stats.interval or 10000) then
         stats.last_cleanup = stats.access_count
         local reaped = cleanup_cache()
-        if thirddata.zhpunc.debug then
-            print(string.format("[zhpunc] cache cleanup: reaped %d font entries, %d accesses",
-                reaped, stats.access_count))
-        end
+        debug_log("punctuation", "cache cleanup: reaped=%d font entries, accesses=%d",
+            reaped, stats.access_count)
     end
 
     -- 检查缓存是否已存在（使用 next 检查表是否为空）
@@ -1332,7 +1590,7 @@ function thirddata.zhpunc.punc_data(n)
 
         local pquad = get_punc_quad(n) or 0.5
         local two_space
-        two_space = desc_width * pquad - w_in 
+        two_space = desc_width * pquad - w_in
         -- 原本逻辑
         -- 半角/自定义：按角数比例
         -- 全角：两侧空 = 字框宽 - 墨迹宽
@@ -1355,29 +1613,6 @@ function thirddata.zhpunc.punc_data(n)
         puncs_font[cache_key][char]["one_side_space"] = one_side_space
         puncs_font[cache_key][char]["quad"] = quad
         
-        if thirddata.zhpunc.debug then
-            local char_str = utf8.char(char)
-            print(string.format("[zhpunc] 标点: %s (U+%04X)", char_str, char))
-            -- 单位换算：desc_width/w_in/left_space/right_space/two_space 是字体单位
-            -- （units per em），要按 quad/desc_width 换成 sp 再显示；
-            -- l_kern/r_kern/one_side_space 已经是 sp，直接 /65536。
-            local u2sp = quad / desc_width
-            print(string.format("  字体: %s, quad: %.2fpt", cache_key, quad/65536))
-            print(string.format("  外框宽: %.2fpt, 内框宽: %.2fpt", desc_width*u2sp/65536, w_in*u2sp/65536))
-            print(string.format("  左空白: %.2fpt, 右空白: %.2fpt", left_space*u2sp/65536, right_space*u2sp/65536))
-            print(string.format("  两侧总空: %.2fpt, 单侧空: %.2fpt", two_space*u2sp/65536, one_side_space/65536))
-            print(string.format("  l_kern: %.2fpt, r_kern: %.2fpt", l_kern/65536, r_kern/65536))
-            print(string.format("  类别: %s", tostring(get_punc_class(char))))
-            print(string.format("  凸排: 左=%s 右=%s",
-                mark(thirddata.zhpunc.user_protrude_left,  char, is_protrude_left_punc(char)),
-                mark(thirddata.zhpunc.user_protrude_right, char, is_protrude_right_punc(char))))
-            print(string.format("  禁排: 行首=%s 行尾=%s",
-                mark(thirddata.zhpunc.user_prohibited_start, char, is_prohibited_start_punc(char)),
-                mark(thirddata.zhpunc.user_prohibited_end,   char, is_prohibited_end_punc(char))))
-            print(string.format("  raw: desc.width=%d, quad=%d, bbox={%d,%d,%d,%d}",
-                desc_width, quad,
-                boundingbox[1], boundingbox[2], boundingbox[3], boundingbox[4]))
-        end
     end
     return puncs_font[cache_key][char]
 end
@@ -1399,7 +1634,7 @@ end
 
 -- 在 ref_node 前/后插入加空 glue（角数 × quad × space_quad）
 -- label 仅用于 debug 打印
-local function insert_space(head, ref_node, before, angle, quad, label)
+local function insert_space(head, ref_node, before, angle, quad)
     local space = node_new(glue_id)
     space.width = angle * quad * thirddata.zhpunc.space_quad
     if before then
@@ -1407,87 +1642,138 @@ local function insert_space(head, ref_node, before, angle, quad, label)
     else
         head, _ = node_insertafter(head, ref_node, space)
     end
-    if thirddata.zhpunc.debug then
-        local char = node_char(ref_node)
-        print(string.format("  [%s加空] %s (U+%04X) %.2fpt",
-            label,
-            char and utf8.char(char) or "?", char or 0,
-            space.width / 65536))
+    return head
+end
+
+local function log_penalty_result(n, info,
+        pre_updated, pre_inserted, post_updated, post_inserted)
+    local char = node_char(n)
+    local pre_explicit = info.pre_explicit and "explicit" or "default"
+    local post_explicit = info.post_explicit and "explicit" or "default"
+    debug_log("penalty",
+        "[glyph=%s U+%04X] [pre:%d/%s:%d/%d] [post:%d/%s:%d/%d]",
+        char and utf8.char(char) or "?", char or 0,
+        info.pre, pre_explicit, pre_updated, pre_inserted,
+        info.post, post_explicit, post_updated, post_inserted)
+end
+
+-- 通用断行罚值：为任何字形节点（标点或非标点）写入 pre/post 罚值。
+-- 0 是有效罚值；已有 glue/penalty 断行点时直接复用，不再重复插节点。
+-- pass 1 = post（向后扫描），pass 2 = pre（向前扫描），其余逻辑共用。
+local function apply_break_penalty(head, n, info)
+    if not info then return head end
+
+    local is_class = info.class ~= false
+    local debug_on = zhpunc.debug_penalty
+    local pre_updated, pre_inserted = 0, 0
+    local post_updated, post_inserted = 0, 0
+
+    for pass = 1, 2 do
+        local forward = pass == 1
+        local pval, active
+        if forward then
+            pval = info.post
+            active = is_class or info.post_explicit or pval ~= 0
+        else
+            pval = info.pre
+            active = is_class or info.pre_explicit or pval ~= 0
+        end
+
+        if active and pval ~= nil then
+            local g
+            if forward then
+                g = n.next
+            else
+                g = n.prev
+            end
+            local updated, inserted = 0, 0
+            local anchor
+            local has_gap = false
+
+            if pval == 0 then
+                -- 快速路径：只跳过开头连续的 kern，遇到第一个非 kern 即判断。
+                while g and g.id == kern_id do
+                    anchor = g
+                    if forward then
+                        g = g.next
+                    else
+                        g = g.prev
+                    end
+                end
+                if g then
+                    if g.id == glue_id then
+                        has_gap = true
+                    elseif g.id == penalty_id then
+                        has_gap = true
+                        if g.penalty ~= 0 then
+                            g.penalty = 0
+                            updated = 1
+                        end
+                    end
+                end
+            else
+                while g and (g.id == glue_id or g.id == kern_id or g.id == penalty_id) do
+                    local nxt
+                    if forward then
+                        nxt = g.next
+                    else
+                        nxt = g.prev
+                    end
+                    local id = g.id
+                    if id == penalty_id then
+                        if g.penalty ~= pval then
+                            g.penalty = pval
+                            updated = updated + 1
+                        end
+                        has_gap = true
+                    elseif id == glue_id then
+                        local pn = g.prev
+                        if not (pn and pn.id == penalty_id) then
+                            local p = node_new(penalty_id)
+                            p.penalty = pval
+                            head, _ = node_insertbefore(head, g, p)
+                            inserted = inserted + 1
+                        end
+                        has_gap = true
+                    else
+                        anchor = g
+                    end
+                    g = nxt
+                end
+            end
+
+            if not has_gap and pval < 10000 then
+                local p = node_new(penalty_id)
+                p.penalty = pval
+                if forward then
+                    head, _ = node_insertafter(head, anchor or n, p)
+                else
+                    head, _ = node_insertbefore(head, anchor or n, p)
+                end
+                inserted = inserted + 1
+            end
+
+            if forward then
+                post_updated, post_inserted = updated, inserted
+            else
+                pre_updated, pre_inserted = updated, inserted
+            end
+        end
+    end
+
+    if debug_on then
+        log_penalty_result(n, info,
+            pre_updated, pre_inserted, post_updated, post_inserted)
     end
     return head
 end
 
--- 通用禁排惩罚：为任何符合条件的字形节点（标点或非标点）补 penalty
-local function apply_prohibited_penalty(head, n, char, char_class)
-    if not char then return head end
-
-    -- 行尾禁排：用户值优先（含 false），否则按 char_class 判断
-    local ufe = user_prohibited_end[char]
-    local prohibited_end
-    if ufe ~= nil then
-        prohibited_end = ufe
-    else
-        prohibited_end = (char_class ~= nil) and (char_class == puncs_left_sign)
-    end
-
-    if prohibited_end then
-        local g = n.next
-        while g and g.id == kern_id do
-            g = g.next
-        end
-        if g and g.id == glue_id then
-            local prev_node = g.prev
-            if not (prev_node and prev_node.id == penalty_id and prev_node.penalty >= 10000) then
-                local p = node_new(penalty_id)
-                p.penalty = 10000
-                head, _ = node_insertbefore(head, g, p)
-            end
-        end
-    end
-
-    -- 行首禁排：用户值优先（含 false），否则按 char_class 判断
-    local ufs = user_prohibited_start[char]
-    local prohibited_start
-    if ufs ~= nil then
-        prohibited_start = ufs
-    else
-        prohibited_start = (char_class ~= nil)
-            and (char_class == puncs_right_sign
-                or char_class == puncs_inner_point
-                or char_class == puncs_ending_point
-                or char_class == puncs_repeat_sign
-                or char_class == puncs_dakuten)
-    end
-
-    if prohibited_start then
-        local break_glue
-        local g = n.prev
-        while g and (g.id == glue_id or g.id == kern_id) do
-            if g.id == glue_id then
-                break_glue = g
-            end
-            g = g.prev
-        end
-        if break_glue then
-            local prev_node = break_glue.prev
-            if not (prev_node and prev_node.id == penalty_id and prev_node.penalty >= 10000) then
-                local p = node_new(penalty_id)
-                p.penalty = 10000
-                head, _ = node_insertbefore(head, break_glue, p)
-            end
-        end
-    end
-
-    return head
-end
-
-local function process_punc(head, n, char, char_class)
+local function process_punc(head, n, char, char_class, model, space_table, centered_table)
     if not char then return head end
 
     local p_data = thirddata.zhpunc.punc_data(n)
     if not p_data then return head end
 
-    local model  = zhpunc.model 
     local quad   = p_data["quad"]
     local l_kern = p_data["l_kern"]
     local r_kern = p_data["r_kern"]
@@ -1495,14 +1781,18 @@ local function process_punc(head, n, char, char_class)
 
     local prev_p = prev_punc(n)
     local next_p = next_punc(n)
+    local centered_quanjiao = centered_table and centered_table[char] or false
 
     -- 用户定义的前加空规则（角数）。有规则时不再插入 l_kern（避免抵消前加空效果）
     local pre_space
-    if prev_p == false then
-        local space_table = inserting_space[model]
-        if space_table and space_table[puncs_no] and space_table[puncs_no][char_class] then
+    if prev_p == false and space_table then
+        if space_table[puncs_no] and space_table[puncs_no][char_class] then
             pre_space = space_table[puncs_no][char_class]
         end
+    end
+    -- quanjiao 下的 ・：沿用 middle 的前加空条件，但前后均分
+    if centered_quanjiao and prev_p == false then
+        pre_space = 0.5
     end
 
     -- 用户自定义加空（角数），与 model、全/半角无关
@@ -1511,19 +1801,17 @@ local function process_punc(head, n, char, char_class)
     local user_space = user_space_ref[char]
     if user_space then
         if user_space.after and next_p == false then
-            head = insert_space(head, n, false, user_space.after, quad, "用户后")
+            head = insert_space(head, n, false, user_space.after, quad)
         end
         if user_space.before and prev_p == false then
-            head = insert_space(head, n, true, user_space.before, quad, "用户前")
+            head = insert_space(head, n, true, user_space.before, quad)
             pre_space = true
         end
     end
 
     -- 实际占位半角的标点可能加空（用户未显式接管时才按默认规则）
     -- 任何"不足全角"的占位都按半角逻辑参与 model 加空
-    if not user_space and (model == quanjiao or model == kaiming) then
-        local space_table = inserting_space[model]
-        
+    if not user_space and (model == quanjiao or model == kaiming or model == japanese) then
         -- 后加空
         local next_space
         local next_space_table = space_table[char_class]
@@ -1534,13 +1822,16 @@ local function process_punc(head, n, char, char_class)
                 next_space = next_space_table[puncs_no]
             end
             if next_space then
-                head = insert_space(head, n, false, next_space, quad, "后")
+                if centered_quanjiao then
+                    next_space = next_space * 0.5
+                end
+                head = insert_space(head, n, false, next_space, quad)
             end
         end
         
         -- 前加空
         if pre_space then
-            head = insert_space(head, n, true, pre_space, quad, "前")
+            head = insert_space(head, n, true, pre_space, quad)
         end
     end
 
@@ -1561,7 +1852,7 @@ local function process_punc(head, n, char, char_class)
             elseif l_kern < 0 then -- 负数依然用 kern 或者宽度为负的 glue 都行
                 head,k = node_insertbefore (head, n, nodes_pool_kern (l_kern))
             else
-                k = n 
+                k = n
             end
             shrink_glue = find_shrink_glue(k, "prev")
             if shrink_glue then --前面的收缩，考虑前面是标点的情况
@@ -1585,23 +1876,13 @@ local function process_punc(head, n, char, char_class)
         end
     end
 
-    -- 句内点号（、，：；）后面显式允许断行。
-    -- 英文语境下 、 前后都是非 CJK，没有 interchar glue，
-    -- 只有 kern，TeX 无法在 kern 处断行，导致长英文列表 overfull。
-    if char_class == puncs_inner_point then
-        local pen = node_new(penalty_id)
-        pen.penalty = 0
-        -- 插在 r_kern 之后（如果 r_kern 是负的，kern 已经在 n 后面）
-        local anchor = n
-        local next_n = n.next
-        if next_n and next_n.id == kern_id then
-            anchor = next_n
-        end
-        head, _ = node_insertafter(head, anchor, pen)
+    if thirddata.zhpunc.debug_punctuation then
+        debug_log("punctuation",
+            "apply glyph='%s' U+%04X class=%s model=%s quad=%.2fpt l/r-kern=%.2f/%.2fpt",
+            utf8.char(char), char, tostring(char_class), tostring(model),
+            quad / 65536, l_kern / 65536, r_kern / 65536)
     end
-
     return head
-
 end
 
 -- 处理基线偏移
@@ -1615,8 +1896,10 @@ local function apply_shift(n, char, amount)
     if st then
         n.yoffset = (n.yoffset or 0) + amount
         if thirddata.zhpunc.debug_shift then
-            print(string.format("SHIFT %s '%s' U+%04X yoffset=%d",
-                st, utf8.char(char), char, n.yoffset))
+            debug_log("shift",
+                "apply class=%s glyph='%s' U+%04X delta=%dsp (%.4fpt) yoffset=%dsp (%.4fpt)",
+                st, utf8.char(char), char, amount, amount / 65536,
+                n.yoffset, n.yoffset / 65536)
         end
         return st
     end
@@ -1688,11 +1971,10 @@ local function apply_pangu(head, n, glue_kind, prev_char, cur_char)
         else
             new_desc = "-"
         end
-        print(string.format(
-            "[Pangu] %-8s | old=%-28s | new=%-28s | '%s'(U+%04X) -> '%s'(U+%04X)",
+        debug_log("pangu", "%s | old=%s | new=%s | '%s' U+%04X -> '%s' U+%04X",
             action, old_desc, new_desc,
             utf8.char(prev_char), prev_char,
-            utf8.char(cur_char),  cur_char))
+            utf8.char(cur_char), cur_char)
     end
     
     return head, should_insert
@@ -1703,13 +1985,15 @@ end
 -- =========================================================
 
 function thirddata.zhpunc.process_all(head)
-    local handler = scripts.handlers and scripts.handlers.hanzi
-    local d = handler and handler.datasets and handler.datasets.custom
-    local shift_em  = thirddata.zhpunc.ybaselineshift or 0
-    local do_shift  = shift_em ~= 0
-    local do_insert = d ~= nil
+    local handler = scripts.handlers and scripts.handlers.custom
+    local d = handler and handler.datasets and handler.datasets.default
+    local shift_em       = thirddata.zhpunc.ybaselineshift or 0
+    local do_pangu       = thirddata.zhpunc.pangu_enabled and d ~= nil
+    local do_shift       = thirddata.zhpunc.shift_enabled and shift_em ~= 0
+    local do_punctuation = zhpunc.punctuation_enabled
+    local do_penalty     = thirddata.zhpunc.penalty_enabled
 
-    if not do_insert and not do_shift and not thirddata.zhpunc.enabled then
+    if not do_pangu and not do_shift and not do_punctuation and not do_penalty then
         return head, true
     end
 
@@ -1717,7 +2001,7 @@ function thirddata.zhpunc.process_all(head)
         k = { width = 0, stretch = 0, shrink = 0 },
         x = { width = 0, stretch = 0, shrink = 0 },
     }
-    if do_insert then
+    if do_pangu then
         cfg.k.width   = d.fixed_kanji_width_em        or 0
         cfg.k.stretch = d.inter_char_stretch_factor   or 0   -- 改：从 interchar 读
         cfg.k.shrink  = d.inter_char_shrink_factor    or 0   -- 改：从 interchar 读
@@ -1733,14 +2017,16 @@ function thirddata.zhpunc.process_all(head)
     
     lastfont = nil
     templates_dirty = false
+    local debug_pangu = do_pangu and thirddata.zhpunc.debug_pangu
 
-    if thirddata.zhpunc.debug_pangu then
-        print("[Pangu] =====================================")
-        print(string.format("[Pangu] process START | k_em=%.4f x_em=%.4f xs=%.4f xh=%.4f yshift=%.4fem",
-            cfg.k.width, cfg.x.width, cfg.x.stretch, cfg.x.shrink, shift_em))
-    end
+    local model = zhpunc.model
+    local space_table = inserting_space[model]
+    local centered_table = (model == quanjiao) and centered_quanjiao_chars or nil
 
     while n do
+        -- 当前节点处理期间只会插入 glue/kern/penalty；提前保存原始后继，
+        -- 处理完后可直接跳过本次新插入的非文本节点。
+        local next_n = n.next
         local cur_char, cur_font
         if n.id == glyph_id then
             cur_char = n.char
@@ -1754,6 +2040,16 @@ function thirddata.zhpunc.process_all(head)
         end
 
         if cur_char then
+            local info
+            if do_pangu or do_punctuation or do_penalty then
+                -- 内联 get_char_info 的缓存查询，避免对每个字形都产生函数调用。
+                -- 缓存填充约定见 get_char_info，整体失效见 clear_punc_cache。
+                info = char_info_cache[cur_char]
+                if info == nil then
+                    info = get_char_info(cur_char)
+                end
+            end
+
             -- 2. Shift
             if do_shift then
                 apply_shift(n, cur_char, em_to_sp(shift_em, cur_font))
@@ -1761,50 +2057,34 @@ function thirddata.zhpunc.process_all(head)
 
             -- 3. 盘古
             local cur_type
-            local cur_latin_quote = quote_chars[cur_char] and is_latin_quote(n) or false
-            if do_insert then
+            local cur_latin_quote = quote_chars[cur_char] and node_quote_style(n) == true or false
+            if do_pangu then
                 if cur_latin_quote then
                     -- 共享引号按上下文判定，不能进字符级缓存
                     cur_type = TYPE_OTHER
                 else
-                    cur_type = char_type_cache[cur_char]
-                    if not cur_type then
-                        if cur_char == 0 then
-                            cur_type = TYPE_NONE
-                        elseif is_punc_of_char(cur_char) then
-                            cur_type = TYPE_PUNCT
-                        elseif is_chinesechar(cur_char) then
-                            cur_type = TYPE_CJK
-                        else
-                            cur_type = TYPE_OTHER
-                        end
-                        char_type_cache[cur_char] = cur_type
-                    end
+                    cur_type = info.type
                 end
-                -- 预判：只有 cur_type 是 CJK（保证模板刷新），
-                -- 或 prev_type 是 CJK 且 cur_type 是 OTHER（盘古之白），
-                -- 才需要调用 apply_pangu。PUNCT、OTHER-OTHER 直接跳过。
-                local need_pangu = (cur_type == TYPE_CJK)
-                    or (prev_type == TYPE_CJK and cur_type == TYPE_OTHER)
-                if need_pangu then
-                    -- 模板刷新条件外提：只有字体变化或 dirty 时才真正刷新
-                    -- （原逻辑每次都进 refresh_templates，内部早退；外提后省一次函数调用）
-                    if (cur_type == TYPE_CJK or not lastfont)
-                        and (cur_font ~= lastfont or templates_dirty) then
-                        refresh_templates(cur_font, cfg)
-                    end
-                    local glue_kind = prev_type and insert_rules[prev_type][cur_type]
-                    if glue_kind then
-                        -- 模板存在性预判：kanji_glue/xkanji_glue 为 nil 时
-                        -- apply_pangu 会立即返回，此处提前跳过避免无效调用
-                        local template = (glue_kind == "kanji")  and kanji_glue
-                                       or (glue_kind == "xkanji") and xkanji_glue
-                        if template then
-                            local inserted
-                            head, inserted = apply_pangu(head, n, glue_kind, prev_char, cur_char)
-                            if thirddata.zhpunc.debug_pangu then
-                                if inserted then n_insert = n_insert + 1 else n_skip = n_skip + 1 end
-                            end
+                -- 模板刷新独立于插胶：只要当前字符是 CJK 就刷新一次
+                -- （refresh_templates 内部有 `f == lastfont and not dirty` 早退，
+                --   所以这里不需要外面再判断字体是否变化）
+                if cur_type == TYPE_CJK and (cur_font ~= lastfont or templates_dirty) then
+                    refresh_templates(cur_font, cfg)
+                end
+
+                -- 直接查表：只有 prev_type 这一行存在、且当前类型有键时才插
+                -- OTHER→CJK（ZWJ/emoji 后跟汉字）查表得 nil，不进块
+                local prev_row = prev_type and insert_rules[prev_type]
+                local glue_kind = prev_row and prev_row[cur_type]
+
+                if glue_kind then
+                    local template = (glue_kind == "kanji")  and kanji_glue
+                                   or (glue_kind == "xkanji") and xkanji_glue
+                    if template then
+                        local inserted
+                        head, inserted = apply_pangu(head, n, glue_kind, prev_char, cur_char)
+                        if debug_pangu then
+                            if inserted then n_insert = n_insert + 1 else n_skip = n_skip + 1 end
                         end
                     end
                 end
@@ -1814,33 +2094,16 @@ function thirddata.zhpunc.process_all(head)
                 end
             end
 
-            -- 4. 标点处理与禁排
-            if thirddata.zhpunc.enabled then
-                -- do_insert 为真时复用 cur_type，否则单独查
-                local is_p
-                if cur_latin_quote then
-                    is_p = false
-                elseif do_insert then
-                    is_p = (cur_type == TYPE_PUNCT)
-                else
-                    is_p = is_punc(n)
-                end
-
-                local ufs = user_prohibited_start[cur_char]
-                local ufe = user_prohibited_end[cur_char]
-                local need_prohibited = is_p or ufs ~= nil or ufe ~= nil
-
-                -- 只在需要时算一次 char_class，process_punc 和 apply_prohibited_penalty 共用
-                local char_class
-                if need_prohibited then
-                    char_class = get_punc_class(cur_char)
-                end
-
-                if is_p then
-                    head = process_punc(head, n, cur_char, char_class)
-                end
-                if need_prohibited then
-                    head = apply_prohibited_penalty(head, n, cur_char, char_class)
+            -- 4. 标点字形处理与断行罚值分别受独立开关控制
+            if do_punctuation or do_penalty then
+                if info.class or info.pre_explicit or info.post_explicit then
+                    if do_punctuation and info.class and is_punc(n, info) then
+                        head = process_punc(head, n, cur_char, info.class,
+                                            model, space_table, centered_table)
+                    end
+                    if do_penalty then
+                        head = apply_break_penalty(head, n, info)
+                    end
                 end
             end
         end
@@ -1848,15 +2111,17 @@ function thirddata.zhpunc.process_all(head)
         -- =========================================================
         -- 5. 安全跳转到下一个真实文本节点（用 ID 判断，避免 node_char）
         -- =========================================================
-        n = n.next
+        n = next_n
         while n and n.id ~= glyph_id and n.id ~= hlist_id do
             n = n.next
         end
     end
 
-    if thirddata.zhpunc.debug_pangu then
-        print(string.format("[Pangu] process END | inserted=%d skipped=%d", n_insert, n_skip))
-        print("[Pangu] =====================================")
+    if debug_pangu then
+        debug_log("pangu",
+            "process k_em=%.4f x_em=%.4f xs=%.4f xh=%.4f | inserted=%d skipped=%d",
+            cfg.k.width, cfg.x.width, cfg.x.stretch, cfg.x.shrink,
+            n_insert, n_skip)
     end
 
     return head, true
@@ -1869,7 +2134,7 @@ local function raise_punc_to_hangjian(head)
         local id = n.id
         if id == glyph_id or id == hlist_id then
             local char = node_char(n)
-            if char and is_hangjian_punc(char) and not is_latin_quote(n) then
+            if char and is_hangjian_punc(char) and node_quote_style(n) ~= true then
                 thirddata.zhpunc.punc_data(n) --更新标点数据
                 local cache_key = get_font_cache_key(node_font(n))
                 local quad = thirddata.zhpunc.puncs_font[cache_key]["quad"]
@@ -1899,11 +2164,16 @@ end
 function thirddata.zhpunc.protrude(head)
     -- show_detail(head,"before")
 
+    -- 单 glyph 列表：原逻辑 next_punc(head)=nil、prev_punc(tail)=nil，直接返回
+    if head.id == glyph_id and not head.next then
+        return head, false
+    end
+
     local is_changed = false
 
     -- 左侧（行首凸排）
     local head_p = next_punc(head)
-    if head_p and not is_latin_quote(head_p)
+    if head_p and node_quote_style(head_p) ~= true
         and is_protrude_left_punc(node_char(head_p)) then
         local n_data = thirddata.zhpunc.punc_data(head_p)
         if n_data then
@@ -1915,10 +2185,10 @@ function thirddata.zhpunc.protrude(head)
             is_changed = true
         end
     end
-    
+
     -- 右侧（行尾凸排）
     local tail_p = prev_punc(node_tail(head))
-    if tail_p and not is_latin_quote(tail_p)
+    if tail_p and node_quote_style(tail_p) ~= true
         and is_protrude_right_punc(node_char(tail_p)) then
         local n_data = thirddata.zhpunc.punc_data(tail_p)
         if n_data then
@@ -1930,13 +2200,12 @@ function thirddata.zhpunc.protrude(head)
             is_changed = true
         end
     end
-    
+
     -- show_detail(head,"after")
     return head, is_changed
 end
-
 function thirddata.zhpunc.protrude_main(head)
-    if not thirddata.zhpunc.enabled then
+    if not zhpunc.punctuation_enabled then
         return head, true
     end
     local n = head
@@ -1960,7 +2229,7 @@ end
 
 -- 独立处理行间标点（在节点流基本稳定后）
 function thirddata.zhpunc.process_hangjian(head)
-    if thirddata.zhpunc.enabled and thirddata.zhpunc.hangjian then
+    if zhpunc.punctuation_enabled and thirddata.zhpunc.hangjian then
         head = raise_punc_to_hangjian(head)
     end
     return head, true
@@ -1970,13 +2239,13 @@ end
 -- 对外接口与配置
 -- =========================================================
 -- 传参设置
--- 接收键值对字符串：\setupzhpunc[pattern=..., spacequad=..., hangjianshift=..., hangjian=..., lineend=..., debug=...]
+-- 接收键值对字符串：\setupzhpunc[pattern=..., pangu=..., shift=..., penalty=..., punctuation=..., debug_*=...]
 -- 缺省键保留原值，便于部分覆盖。
 function thirddata.zhpunc.set(params)
     local settings = utilities.parsers.settings_to_hash(params or "") or {}
 
     local pattern = settings.pattern
-    if pattern == quanjiao or pattern == kaiming
+    if pattern == quanjiao or pattern == kaiming or pattern == japanese
     or pattern == banjiao or pattern == yuanyang then
         thirddata.zhpunc.model = pattern
     end
@@ -1993,15 +2262,48 @@ function thirddata.zhpunc.set(params)
         thirddata.zhpunc.hangjian_shift = tonumber(settings.hangjianshift) or thirddata.zhpunc.hangjian_shift
     end
 
-    if settings.debug ~= nil then
-        local on = bool_val(settings.debug)
-        thirddata.zhpunc.debug       = on
-        thirddata.zhpunc.debug_pangu = on
-        thirddata.zhpunc.debug_shift = on
-        if on then
-            print("[zhpunc] Debug mode enabled (debug, debug_pangu, debug_shift)")
-        end
+    if settings.pangu ~= nil and settings.pangu ~= "" then
+        thirddata.zhpunc.pangu_enabled = bool_val(settings.pangu)
     end
+    if settings.shift ~= nil and settings.shift ~= "" then
+        thirddata.zhpunc.shift_enabled = bool_val(settings.shift)
+    end
+    if settings.penalty ~= nil and settings.penalty ~= "" then
+        thirddata.zhpunc.penalty_enabled = bool_val(settings.penalty)
+    end
+    if settings.punctuation ~= nil and settings.punctuation ~= "" then
+        thirddata.zhpunc.punctuation_enabled = bool_val(settings.punctuation)
+    end
+
+    -- debug 是总开关；分类开关可在同一次设置中覆盖。
+    if settings.debug ~= nil and settings.debug ~= "" then
+        local on = bool_val(settings.debug)
+        thirddata.zhpunc.debug             = on
+        thirddata.zhpunc.debug_pangu       = on
+        thirddata.zhpunc.debug_shift       = on
+        thirddata.zhpunc.debug_penalty     = on
+        thirddata.zhpunc.debug_punctuation = on
+    end
+    if settings.pangudebug ~= nil and settings.pangudebug ~= "" then
+        thirddata.zhpunc.debug_pangu = bool_val(settings.pangudebug)
+    end
+    if settings.shiftdebug ~= nil and settings.shiftdebug ~= "" then
+        thirddata.zhpunc.debug_shift = bool_val(settings.shiftdebug)
+    end
+    if settings.penaltydebug ~= nil and settings.penaltydebug ~= "" then
+        thirddata.zhpunc.debug_penalty = bool_val(settings.penaltydebug)
+    end
+    if settings.punctuationdebug ~= nil and settings.punctuationdebug ~= "" then
+        thirddata.zhpunc.debug_punctuation = bool_val(settings.punctuationdebug)
+    end
+    if (settings.pangudebug ~= nil and settings.pangudebug ~= "")
+        or (settings.shiftdebug ~= nil and settings.shiftdebug ~= "")
+        or (settings.penaltydebug ~= nil and settings.penaltydebug ~= "")
+        or (settings.punctuationdebug ~= nil and settings.punctuationdebug ~= "") then
+        thirddata.zhpunc.debug = false
+    end
+
+    clear_punc_cache()
 end
 
 -- 挂载/启动任务
@@ -2026,19 +2328,17 @@ function thirddata.zhpunc.define_class(class_name, params)
         return
     end
 
-    -- 短名（left/right/…）展开为完整类别名，与 add_to_class、
-    -- get_punc_class 保持同一命名空间，否则 inserting_space 查不到。
-    local resolved = resolve_class(class_name)
+    local resolved = class_name
 
     local parsed = utilities.parsers.settings_to_hash(params) or {}
 
     thirddata.zhpunc.user_classes[resolved] = {
-        punc             = opt_bool(parsed.punc),
+        kern             = opt_bool(parsed.kern),
         protrude_left    = opt_bool(parsed.protrudeleft),
         protrude_right   = opt_bool(parsed.protruderight),
-        prohibited_start = opt_bool(parsed.prohibitedstart),
-        prohibited_end   = opt_bool(parsed.prohibitedend),
-        quad             = tonumber(parsed.quad),
+        prebreakpenalty  = tonumber(parsed.prebreakpenalty),
+        postbreakpenalty = tonumber(parsed.postbreakpenalty),
+        quad             = positive_quad(parsed.quad),
         space_before     = tonumber(parsed.spacebefore) or 0,
         space_after      = tonumber(parsed.spaceafter) or 0,
     }
@@ -2046,6 +2346,7 @@ function thirddata.zhpunc.define_class(class_name, params)
     -- 将新类别添加到 inserting_space 表中（供默认半角压缩逻辑沿用）
     if not inserting_space[kaiming] then inserting_space[kaiming] = {} end
     if not inserting_space[quanjiao] then inserting_space[quanjiao] = {} end
+    if not inserting_space[japanese] then inserting_space[japanese] = {} end
 
     local space_quad   = thirddata.zhpunc.space_quad or 0.5
     local space_before = thirddata.zhpunc.user_classes[resolved].space_before
@@ -2053,15 +2354,18 @@ function thirddata.zhpunc.define_class(class_name, params)
 
     if space_after > 0 then
         local insert_value = space_after / space_quad
-        inserting_space[kaiming][resolved]  = {[puncs_no] = insert_value}
-        inserting_space[quanjiao][resolved] = {[puncs_no] = insert_value}
+        inserting_space[kaiming][resolved]   = {[puncs_no] = insert_value}
+        inserting_space[quanjiao][resolved]  = {[puncs_no] = insert_value}
+        inserting_space[japanese][resolved]  = {[puncs_no] = insert_value}
     end
     if space_before > 0 then
         local insert_value = space_before / space_quad
-        inserting_space[kaiming][puncs_no]  = inserting_space[kaiming][puncs_no]  or {}
-        inserting_space[quanjiao][puncs_no] = inserting_space[quanjiao][puncs_no] or {}
-        inserting_space[kaiming][puncs_no][resolved]  = insert_value
-        inserting_space[quanjiao][puncs_no][resolved] = insert_value
+        inserting_space[kaiming][puncs_no]   = inserting_space[kaiming][puncs_no]   or {}
+        inserting_space[quanjiao][puncs_no]  = inserting_space[quanjiao][puncs_no]  or {}
+        inserting_space[japanese][puncs_no]  = inserting_space[japanese][puncs_no]  or {}
+        inserting_space[kaiming][puncs_no][resolved]   = insert_value
+        inserting_space[quanjiao][puncs_no][resolved]  = insert_value
+        inserting_space[japanese][puncs_no][resolved]  = insert_value
     end
 
     clear_punc_cache()
@@ -2078,23 +2382,19 @@ function thirddata.zhpunc.add_to_class(class_name, chars_str)
     
     local chars = parse_chars(chars_str)
     
-    local target_class = resolve_class(class_name)
+    local target_class = class_name
 
     local class_props = thirddata.zhpunc.user_classes[target_class] or {}
 
     -- 校验：未知类别发出警告（不中断），避免用户误用却无从察觉
-    local is_predefined = puncs_class_map[class_name] ~= nil
+    local is_predefined = class_defaults[class_name] ~= nil
     if not is_predefined and not thirddata.zhpunc.user_classes[target_class] then
         print("[zhpunc] warning: category \'" .. class_name
             .. "\' 尚未用 \\definepuncs 定义，字符将无默认行为")
     end
     
     for _, char in ipairs(chars) do
-        if class_props.punc ~= false then
-            thirddata.zhpunc.user_char_class[char] = target_class
-        else
-            thirddata.zhpunc.user_char_class[char] = nil
-        end
+        thirddata.zhpunc.user_char_class[char] = target_class
         
         -- 应用类别的凸排、禁排属性
         if class_props.protrude_left ~= nil then
@@ -2102,12 +2402,6 @@ function thirddata.zhpunc.add_to_class(class_name, chars_str)
         end
         if class_props.protrude_right ~= nil then
             thirddata.zhpunc.user_protrude_right[char] = class_props.protrude_right
-        end
-        if class_props.prohibited_start ~= nil then
-            thirddata.zhpunc.user_prohibited_start[char] = class_props.prohibited_start
-        end
-        if class_props.prohibited_end ~= nil then
-            thirddata.zhpunc.user_prohibited_end[char] = class_props.prohibited_end
         end
         if class_props.quad ~= nil then
             thirddata.zhpunc.user_quad[char] = class_props.quad
@@ -2130,7 +2424,7 @@ end
 
 -- 从类别移除符号
 -- @chars_str: 符号字符串
--- 注意：puncs 也会被清除，这意味着符号将完全脱离标点处理系统
+-- 注意：用户类别映射也会被清除，这意味着符号将脱离标点处理系统
 function thirddata.zhpunc.remove_from_class(chars_str)
     if not chars_str then
         print("[zhpunc] Error: chars are required")
@@ -2140,12 +2434,13 @@ function thirddata.zhpunc.remove_from_class(chars_str)
     local chars = parse_chars(chars_str)
     local tables_to_clear = {
         thirddata.zhpunc.user_char_class,
+        thirddata.zhpunc.user_kern,
         thirddata.zhpunc.user_hangjian,
         thirddata.zhpunc.user_rotate,
         thirddata.zhpunc.user_protrude_left,
         thirddata.zhpunc.user_protrude_right,
-        thirddata.zhpunc.user_prohibited_start,
-        thirddata.zhpunc.user_prohibited_end,
+        thirddata.zhpunc.user_prebreakpenalty,
+        thirddata.zhpunc.user_postbreakpenalty,
         thirddata.zhpunc.user_quad,
         thirddata.zhpunc.user_space,
         -- puncs,
@@ -2176,14 +2471,15 @@ function thirddata.zhpunc.setup_chars(chars_str, params)
 
     -- 循环外一次性解析（parsed 与 char 无关）
     local p = {
-        class           = parsed.class and resolve_class(parsed.class) or nil,
+        class           = parsed.class or nil,
+        kern            = opt_bool(parsed.kern),
         hangjian        = opt_bool(parsed.hangjian),
         rotate          = opt_bool(parsed.rotate),
         protrudeleft    = opt_bool(parsed.protrudeleft),
         protruderight   = opt_bool(parsed.protruderight),
-        prohibitedstart = opt_bool(parsed.prohibitedstart),
-        prohibitedend   = opt_bool(parsed.prohibitedend),
-        quad            = tonumber(parsed.quad),
+        prebreakpenalty  = tonumber(parsed.prebreakpenalty),
+        postbreakpenalty = tonumber(parsed.postbreakpenalty),
+        quad            = positive_quad(parsed.quad),
         spacebefore     = tonumber(parsed.spacebefore),
         spaceafter      = tonumber(parsed.spaceafter),
     }
@@ -2191,6 +2487,9 @@ function thirddata.zhpunc.setup_chars(chars_str, params)
     for _, char in ipairs(chars) do
         if p.class then
             thirddata.zhpunc.user_char_class[char] = p.class
+        end
+        if p.kern ~= nil then
+            thirddata.zhpunc.user_kern[char] = p.kern
         end
         if p.hangjian ~= nil then
             thirddata.zhpunc.user_hangjian[char] = p.hangjian
@@ -2204,11 +2503,11 @@ function thirddata.zhpunc.setup_chars(chars_str, params)
         if p.protruderight ~= nil then
             thirddata.zhpunc.user_protrude_right[char] = p.protruderight
         end
-        if p.prohibitedstart ~= nil then
-            thirddata.zhpunc.user_prohibited_start[char] = p.prohibitedstart
+        if p.prebreakpenalty ~= nil then
+            thirddata.zhpunc.user_prebreakpenalty[char] = p.prebreakpenalty
         end
-        if p.prohibitedend ~= nil then
-            thirddata.zhpunc.user_prohibited_end[char] = p.prohibitedend
+        if p.postbreakpenalty ~= nil then
+            thirddata.zhpunc.user_postbreakpenalty[char] = p.postbreakpenalty
         end
         if p.quad ~= nil then
             thirddata.zhpunc.user_quad[char] = p.quad
@@ -2233,29 +2532,19 @@ function thirddata.zhpunc.setup_chars(chars_str, params)
     clear_punc_cache()
 end
 
-function thirddata.zhpunc.enable()
-    thirddata.zhpunc.enabled = true
-    clear_punc_cache()
-end
-
-function thirddata.zhpunc.disable()
-    thirddata.zhpunc.enabled = false
-    clear_punc_cache()
-end
-
 -- =========================================================
---   第一路：弹性 → scripts.handlers.hanzi.datasets.custom 字段
+--   第一路：弹性 → scripts.handlers.custom.datasets.default 字段
 --   第二路：宽度 → tex.setglue("kanjiskip"/"xkanjiskip")
 -- =========================================================
 local dataset_keys = {
     -- CJK–CJK 弹性：stretch/shrink 直接控制 scrp-cjk 的 interchar 因子
-    stretch               = "inter_char_stretch_factor",
-    shrink                = "inter_char_shrink_factor",
+    stretch                 = "inter_char_stretch_factor",
+    shrink                  = "inter_char_shrink_factor",
     -- 以下保留，供纯 scrp-cjk 模式（width=0）使用
-    intercharstretch      = "inter_char_stretch_factor",
-    intercharshrink       = "inter_char_shrink_factor",
-    intercharhalfstretch  = "inter_char_half_stretch_factor",
-    intercharhalfshrink   = "inter_char_half_shrink_factor",
+    intercharstretch        = "inter_char_stretch_factor",
+    intercharshrink         = "inter_char_shrink_factor",
+    intercharhalfstretch    = "inter_char_half_stretch_factor",
+    intercharhalfshrink     = "inter_char_half_shrink_factor",
     intercharquarterstretch = "inter_char_quarter_stretch_factor",
     intercharquartershrink  = "inter_char_quarter_shrink_factor",
     intercharhangulpenalty  = "inter_char_hangul_penalty",
@@ -2288,7 +2577,7 @@ function zhpunc.setdataset(method, name, kv)
     end
     if kv.halfwidth ~= nil then
         d.fixed_xkanji_width_em = tonumber(kv.halfwidth)
-        templates_dirty = true 
+        templates_dirty = true
     end
 
     -- 伸缩：作为"因子"存储
@@ -2312,22 +2601,334 @@ function zhpunc.setdataset(method, name, kv)
     end
 end
 
--- 确保 hanzi.custom 存在；用户先定义时不覆盖
-if not scripts.handlers.hanzi.datasets.custom then
-    scripts.installdataset {
-        method  = "hanzi",
-        name    = "custom",
-        dataset = {
-            inter_char_shrink_factor          = 0.10,
-            inter_char_stretch_factor         = 0.10,
-            inter_char_half_shrink_factor     = 0.10,
-            inter_char_half_stretch_factor    = 0.10,
-            inter_char_quarter_shrink_factor  = 0.05,
-            inter_char_quarter_stretch_factor = 0.05,
-            inter_char_hangul_penalty         = 50,
-        }
+-- =========================================================
+-- 自建 hanzi 注入器：只删除打字空格（spaceskip / xspaceskip），
+-- 保留 \hskip、\quad、\hspace、\hfil 等显式间距（userskip / fil 等）。
+-- 逻辑搬自 scrp-cjk.lmt 的 hanzi 注入器，原文件不改动。
+-- =========================================================
+(function()
+    local zh_nuts               = nodes.nuts
+    local zh_getnext            = zh_nuts.getnext
+    local zh_getprev            = zh_nuts.getprev
+    local zh_getid              = zh_nuts.getid
+    local zh_getfont            = zh_nuts.getfont
+    local zh_getsubtype         = zh_nuts.getsubtype
+    local zh_remove             = zh_nuts.remove
+    local zh_insertbefore       = zh_nuts.insertbefore
+    local zh_setattributelist   = zh_nuts.setattributelist
+    local zh_new_glue           = zh_nuts.pool.glue
+    local zh_new_penalty        = zh_nuts.pool.penalty
+    local zh_new_intercharglue  = zh_nuts.pool.intercharacterglue
+
+    local zh_getscriptstatus    = scripts.getstatus
+    local zh_getscriptdata      = scripts.getdata
+    local zh_quaddata           = quads
+
+    local zh_glyph_code         = nodes.nodecodes.glyph
+    local zh_spaceskip_code     = nodes.gluecodes.spaceskip
+    local zh_xspaceskip_code    = nodes.gluecodes.xspaceskip
+
+    local zh_inter_char_shrink          = 0
+    local zh_inter_char_stretch         = 0
+    local zh_inter_char_half_shrink     = 0
+    local zh_inter_char_half_stretch    = 0
+    local zh_inter_char_quarter_shrink  = 0
+    local zh_inter_char_quarter_stretch = 0
+    local zh_inter_char_hangul_penalty  = 0
+
+    local function zh_set_parameters(font, data)
+        local quad = zh_quaddata[font]
+        zh_inter_char_shrink          = data.inter_char_shrink_factor          * quad
+        zh_inter_char_stretch         = data.inter_char_stretch_factor         * quad
+        zh_inter_char_half_shrink     = data.inter_char_half_shrink_factor     * quad
+        zh_inter_char_half_stretch    = data.inter_char_half_stretch_factor    * quad
+        zh_inter_char_quarter_shrink  = data.inter_char_quarter_shrink_factor  * quad
+        zh_inter_char_quarter_stretch = data.inter_char_quarter_stretch_factor * quad
+        zh_inter_char_hangul_penalty  = data.inter_char_hangul_penalty
+    end
+
+    local function zh_insert_node_before(head, current, what)
+        if zh_setattributelist and what and current then
+            zh_setattributelist(what, current)
+        end
+        zh_insertbefore(head, current, what)
+    end
+
+    local function stretch_break(head, current)
+        zh_insert_node_before(head, current, zh_new_intercharglue(0, 0, zh_inter_char_stretch, 0))
+    end
+
+    local function korean_break(head, current)
+        zh_insert_node_before(head, current, zh_new_penalty(zh_inter_char_hangul_penalty))
+    end
+
+    local function nobreak_stretch(head, current)
+        zh_insert_node_before(head, current, zh_new_intercharglue(0, 0, zh_inter_char_stretch, 0))
+    end
+
+    local function nobreak_shrink(head, current)
+        zh_insert_node_before(head, current, zh_new_intercharglue(0, 0, 0, zh_inter_char_half_shrink))
+    end
+
+    local function nobreak_autoshrink(head, current)
+        zh_insert_node_before(head, current, zh_new_intercharglue(0, 0, 0, zh_inter_char_half_shrink))
+    end
+
+    local function nobreak_shrink_nobreak_stretch(head, current)
+        zh_insert_node_before(head, current, zh_new_intercharglue(0, 0, 0, zh_inter_char_half_shrink))
+        zh_insert_node_before(head, current, zh_new_intercharglue(0, 0, zh_inter_char_stretch, 0))
+    end
+
+    local function nobreak_autoshrink_nobreak_stretch(head, current)
+        zh_insert_node_before(head, current, zh_new_intercharglue(0, 0, 0, zh_inter_char_half_shrink))
+        zh_insert_node_before(head, current, zh_new_intercharglue(0, 0, zh_inter_char_stretch, 0))
+    end
+
+    local function nobreak_shrink_break_stretch(head, current)
+        zh_insert_node_before(head, current, zh_new_intercharglue(0, 0, zh_inter_char_stretch, zh_inter_char_half_shrink))
+    end
+
+    local function nobreak_autoshrink_break_stretch(head, current)
+        zh_insert_node_before(head, current, zh_new_intercharglue(0, 0, zh_inter_char_stretch, zh_inter_char_half_shrink))
+    end
+
+    local function nobreak_shrink_break_stretch_nobreak_shrink(head, current)
+        zh_insert_node_before(head, current, zh_new_intercharglue(0, 0, zh_inter_char_stretch, zh_inter_char_half_shrink))
+        zh_insert_node_before(head, current, zh_new_intercharglue(0, 0, zh_inter_char_stretch, 0))
+    end
+
+    local function nobreak_autoshrink_break_stretch_nobreak_autoshrink(head, current)
+        zh_insert_node_before(head, current, zh_new_intercharglue(0, 0, zh_inter_char_stretch, zh_inter_char_half_shrink))
+        zh_insert_node_before(head, current, zh_new_intercharglue(0, 0, 0, zh_inter_char_half_shrink))
+    end
+
+    local function nobreak_autoshrink_break_stretch_nobreak_shrink(head, current)
+        zh_insert_node_before(head, current, zh_new_intercharglue(0, 0, zh_inter_char_stretch, zh_inter_char_half_shrink))
+        zh_insert_node_before(head, current, zh_new_intercharglue(0, 0, 0, zh_inter_char_half_shrink))
+    end
+
+    local function nobreak_shrink_break_stretch_nobreak_autoshrink(head, current)
+        zh_insert_node_before(head, current, zh_new_intercharglue(0, 0, zh_inter_char_stretch, zh_inter_char_half_shrink))
+        zh_insert_node_before(head, current, zh_new_intercharglue(0, 0, zh_inter_char_stretch, 0))
+    end
+
+    local function nobreak_stretch_break_autoshrink(head, current)
+        zh_insert_node_before(head, current, zh_new_intercharglue(0, 0, zh_inter_char_stretch, zh_inter_char_half_shrink))
+    end
+
+    local chinese_0 = {}
+
+    local chinese_1 = {
+        jamo_initial     = korean_break,
+        korean           = korean_break,
+        chinese          = stretch_break,
+        hiragana         = stretch_break,
+        katakana         = stretch_break,
+        half_width_open  = nobreak_stretch_break_autoshrink,
+        half_width_close = nobreak_stretch,
+        full_width_open  = nobreak_shrink_break_stretch_nobreak_shrink,
+        full_width_close = nobreak_stretch,
+        full_width_punct = nobreak_stretch,
+        non_starter      = nobreak_stretch,
+        other            = stretch_break,
     }
-end
+
+    local chinese_2 = {
+        jamo_initial     = korean_break,
+        korean           = stretch_break,
+        chinese          = stretch_break,
+        hiragana         = stretch_break,
+        katakana         = stretch_break,
+        half_width_open  = nobreak_stretch_break_autoshrink,
+        half_width_close = nobreak_stretch,
+        full_width_open  = nobreak_shrink_break_stretch_nobreak_shrink,
+        full_width_close = nobreak_stretch,
+        full_width_punct = nobreak_stretch,
+        hyphen           = nobreak_stretch,
+        non_starter      = nobreak_stretch,
+        other            = stretch_break,
+    }
+
+    local chinese_3 = {
+        jamo_initial     = korean_break,
+        korean           = stretch_break,
+        chinese          = stretch_break,
+        hiragana         = stretch_break,
+        katakana         = stretch_break,
+        half_width_open  = nobreak_stretch_break_autoshrink,
+        half_width_close = nobreak_stretch,
+        full_width_open  = nobreak_shrink_break_stretch_nobreak_shrink,
+        full_width_close = nobreak_stretch,
+        full_width_punct = nobreak_stretch,
+        non_starter      = nobreak_stretch,
+        other            = stretch_break,
+    }
+
+    local chinese_4 = {
+        half_width_open  = nobreak_autoshrink,
+        full_width_open  = nobreak_shrink,
+    }
+
+    local chinese_5 = {
+        jamo_initial     = stretch_break,
+        korean           = stretch_break,
+        chinese          = stretch_break,
+        hiragana         = stretch_break,
+        katakana         = stretch_break,
+        half_width_open  = nobreak_stretch_break_autoshrink,
+        half_width_close = nobreak_stretch,
+        full_width_open  = nobreak_shrink_break_stretch_nobreak_shrink,
+        full_width_close = nobreak_stretch,
+        full_width_punct = nobreak_stretch,
+        non_starter      = nobreak_stretch,
+        other            = stretch_break,
+    }
+
+    local chinese_6 = {
+        jamo_initial     = nobreak_stretch,
+        korean           = nobreak_stretch,
+        chinese          = nobreak_stretch,
+        hiragana         = nobreak_stretch,
+        katakana         = nobreak_stretch,
+        half_width_open  = nobreak_stretch_break_autoshrink,
+        half_width_close = nobreak_stretch,
+        full_width_open  = nobreak_shrink_break_stretch_nobreak_shrink,
+        full_width_close = nobreak_stretch,
+        full_width_punct = nobreak_stretch,
+        hyphen           = nobreak_stretch,
+        non_starter      = nobreak_stretch,
+        other            = nobreak_stretch,
+    }
+
+    local chinese_7 = {
+        jami_initial     = nobreak_shrink_break_stretch,
+        korean           = nobreak_shrink_break_stretch,
+        chinese          = stretch_break,
+        hiragana         = stretch_break,
+        katakana         = stretch_break,
+        half_width_open  = nobreak_shrink_break_stretch_nobreak_autoshrink,
+        half_width_close = nobreak_shrink_nobreak_stretch,
+        full_width_open  = nobreak_shrink_break_stretch_nobreak_shrink,
+        full_width_close = nobreak_shrink_nobreak_stretch,
+        full_width_punct = nobreak_shrink_nobreak_stretch,
+        hyphen           = nobreak_shrink_break_stretch,
+        non_starter      = nobreak_shrink_break_stretch,
+        other            = nobreak_shrink_break_stretch,
+    }
+
+    local chinese_8 = {
+        jami_initial     = nobreak_shrink_break_stretch,
+        korean           = nobreak_autoshrink_break_stretch,
+        chinese          = stretch_break,
+        hiragana         = stretch_break,
+        katakana         = stretch_break,
+        half_width_open  = nobreak_autoshrink_break_stretch_nobreak_autoshrink,
+        half_width_close = nobreak_autoshrink_nobreak_stretch,
+        full_width_open  = nobreak_autoshrink_break_stretch_nobreak_shrink,
+        full_width_close = nobreak_autoshrink_nobreak_stretch,
+        full_width_punct = nobreak_autoshrink_nobreak_stretch,
+        hyphen           = nobreak_autoshrink_break_stretch,
+        non_starter      = nobreak_autoshrink_break_stretch,
+        other            = nobreak_autoshrink_break_stretch,
+    }
+
+    local injectors = { -- [previous] [current]
+        jamo_final       = chinese_1,
+        korean           = chinese_1,
+        chinese          = chinese_2,
+        hiragana         = chinese_2,
+        katakana         = chinese_2,
+        hyphen           = chinese_3,
+        start            = chinese_4,
+        other            = chinese_5,
+        non_starter      = chinese_5,
+        full_width_open  = chinese_6,
+        half_width_open  = chinese_6,
+        full_width_close = chinese_7,
+        full_width_punct = chinese_7,
+        half_width_close = chinese_8,
+    }
+
+    local function process(head, first, last)
+        if first ~= last then
+            local lastfont = nil
+            local previous = "start"
+            while true do
+                local upcoming = zh_getnext(first)
+                local id       = zh_getid(first)
+                if id == zh_glyph_code then
+                    local current = zh_getscriptstatus(first)
+                    local action  = injectors[previous]
+                    if action then
+                        action = action[current]
+                        if action then
+                            local font = zh_getfont(first)
+                            if font ~= lastfont then
+                                lastfont = font
+                                zh_set_parameters(font, zh_getscriptdata(first))
+                            end
+                            action(head, first)
+                        end
+                    end
+                    previous = current
+                else -- glue
+                    local p = zh_getprev(first)
+                    local n = upcoming
+                    if p and n then
+                        local pid = zh_getid(p)
+                        local nid = zh_getid(n)
+                        if pid == zh_glyph_code and nid == zh_glyph_code then
+                            local pcjk = zh_getscriptstatus(p)
+                            local ncjk = zh_getscriptstatus(n)
+                            if not pcjk                        or not ncjk
+                                or pcjk == "korean"            or ncjk == "korean"
+                                or pcjk == "other"             or ncjk == "other"
+                                or pcjk == "jamo_final"        or ncjk == "jamo_initial"
+                                or pcjk == "half_width_close"  or ncjk == "half_width_open" then
+                                previous = "start"
+                            else
+                                local subtype = zh_getsubtype(first)
+                                if subtype == zh_spaceskip_code or subtype == zh_xspaceskip_code then
+                                    -- 打字空格：删除，继续视为连续汉字
+                                    zh_remove(head, first, true)
+                                    previous = pcjk
+                                else
+                                    -- \hskip / \quad / \hspace / \hfil 等显式间距：保留，不插字间胶
+                                    previous = "start"
+                                end
+                            end
+                        else
+                            previous = "start"
+                        end
+                    else
+                        previous = "start"
+                    end
+                end
+                if first == last or not upcoming then
+                    break
+                else
+                    first = upcoming
+                end
+            end
+        end
+    end
+
+    scripts.installmethod {
+        name     = "custom",
+        injector = process,
+        datasets = {
+            default = {
+                inter_char_shrink_factor          = 0.10,
+                inter_char_stretch_factor         = 0.10,
+                inter_char_half_shrink_factor     = 0.10,
+                inter_char_half_stretch_factor    = 0.10,
+                inter_char_quarter_shrink_factor  = 0.05,
+                inter_char_quarter_stretch_factor = 0.05,
+                inter_char_hangul_penalty         = 50,
+            },
+        },
+    }
+end)()
 
 function thirddata.zhpunc.debugglues(head)
     local function dump(list, indent)

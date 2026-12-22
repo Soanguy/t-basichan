@@ -649,7 +649,7 @@
 \definetextbackground[blockbox]
 \setuptextbackground [blockbox][
                       location=always,   mp=mpos:region:sidelines,
-                      frame=off,         framecolor=lightthemecolor,
+                      frame=off,         framecolor=themecolor,
                       width=broad,
                       topoffset=1ex,     bottomoffset=1ex,
                       leftoffset=2ex,    rightoffset=2ex,
@@ -703,13 +703,10 @@
     % symbol=,
     % character=,
     % shadowcolor=,
-    % number=, 
+    % number=,
     % title=,
 ]
 
-%\underdot{orem ipsum dolor sit }
-%\bigunderdot{等級大家都 }
-%\underround{orem ipsum dolor sit }
 %%%%%%%%%%%%%%%%%%%%
 \defineframed[RotatedFrame][
   background=RotatedSquares,
@@ -744,7 +741,7 @@
   backgroundcolor=palethemecolor,
   leftoffset=1ex,
   rightoffset=1ex,
-  topoffset=1ex,  
+  topoffset=1ex,
   bottomoffset=1ex,
   frame=off,]
 
@@ -772,7 +769,7 @@
 \def\hightext#1%
     {\color[white]{\global\advance\c_placeholder_n\plusone
      \startpositionoverlay{text-1}% The layer just below text
-     \setMPpositiongraphicrange 
+     \setMPpositiongraphicrange
        {b:placeholder:\the\c_placeholder_n}%
        {e:placeholder:\the\c_placeholder_n}%
        {mpos:placeholder}%
@@ -790,7 +787,7 @@
     \startMPpositiongraphic{mpos:placeholder}{linecolor,linewidth,color,radius}%
         begingroup;
         newnumeric x,y, w, a_x, a_y, a_h, a_d, b_x, b_y, b_h, b_d, a_p, p_h, r ;
-        (x,y)     = \MPxy\textanchor; % The overlay is anchored at (x,y). 
+        (x,y)     = \MPxy\textanchor; % The overlay is anchored at (x,y).
         % So, we have to subtract (x,y) from each point.
         (a_x,a_y) = \MPxy\MPbself; % The localtion of the beginning of the line.
         % Height and depth at the beginning of the line
@@ -808,7 +805,7 @@
         drawoptions (withpen pencircle scaled \MPvar{linewidth} withcolor \MPvar{linecolor});
 
         % Note that the line is drawn at the baseline of the word.
-        % If you subtract a_d to the y-coordinate, then the line will 
+        % If you subtract a_d to the y-coordinate, then the line will
         % be drawn so that it is below the depth of the characters (i.e., below the
         % 'p' in placeholder).
         % If you add a_h to the y-coordinate, then the line will be drawn so

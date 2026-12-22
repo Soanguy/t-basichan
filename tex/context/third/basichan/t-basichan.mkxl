@@ -1,8 +1,8 @@
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %D \module
-%D   [     file=t-memos,
+%D   [     file=t-basichan,
 %D      version=2024-1-1,
-%D        title=Memos,
+%D        title=BasicHan,
 %D     subtitle=Memoir Ever,
 %D       author=商无辛(Shueng Mosan),
 %D         date=2024-1-1,
@@ -10,11 +10,11 @@
 %D      license=,
 %D          url=]
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\startmodule[memos]
+\startmodule[basichan]
 \unprotect
-\def\userlanguageparameter#1#2{\ifcsname mm@lang_\currentmainlanguage setup_#1\endcsname\lastnamedcs\else#2\fi}
+\def\userlanguageparameter#1#2{\ifcsname bh@lang_\currentmainlanguage setup_#1\endcsname\lastnamedcs\else#2\fi}
 
-\def\s!memos{memos:}
+\def\s!basichan{basichan:}
 
 \setupmodule [
         % 这些参数无须预先设置， 他们都被设置在 对应的语言中。
@@ -43,72 +43,72 @@
 %  \c!author=,    \c!keyword=,
 %    \c!date=,]
 
-\def\mm@serifrscale{\moduleparameter{memos}{serifrscale}}
-\def\mm@handwrscale{\moduleparameter{memos}{handwrscale}}
-\def\mm@sansrscale {\moduleparameter{memos}{sansrscale}}
-\def\mm@monorscale {\moduleparameter{memos}{monorscale}}
-\def\mm@errorparameter#1{%
+\def\bh@serifrscale{\moduleparameter{basichan}{serifrscale}}
+\def\bh@handwrscale{\moduleparameter{basichan}{handwrscale}}
+\def\bh@sansrscale {\moduleparameter{basichan}{sansrscale}}
+\def\bh@monorscale {\moduleparameter{basichan}{monorscale}}
+\def\bh@errorparameter#1{%
     \writestatus{module error}{!! Something Wrong happened at #1}
-    \writestatus{module error}{!! #1 is \moduleparameter{memos}{#1}}
+    \writestatus{module error}{!! #1 is \moduleparameter{basichan}{#1}}
     \writestatus{module error}{!! if the value is valid,please ignore the message.}}
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\definemode [mm@mode:kindle]    [keep]
-\definemode [mm@mode:draft]     [keep]
-\definemode [mm@mode:print]     [keep]
-\definemode [mm@extra:zhnumber] [keep]
-\definemode [mm@extra:pinyin]   [keep]
-\definemode [mm@extra:index]    [keep]
-\definemode [mm@extra:bihua]    [keep]
+\definemode [bh@mode:kindle]    [keep]
+\definemode [bh@mode:draft]     [keep]
+\definemode [bh@mode:print]     [keep]
+\definemode [bh@extra:zhnumber] [keep]
+\definemode [bh@extra:pinyin]   [keep]
+\definemode [bh@extra:index]    [keep]
+\definemode [bh@extra:bihua]    [keep]
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % h / f + ltext / ctext / rtext / oemargin
-\newif\ifmm@header_book         \mm@header_bookfalse
-\newif\ifmm@header_novel        \mm@header_novelfalse
-\newif\ifmm@header_colorful     \mm@header_colorfulfalse
-\newif\ifmm@header_madsen       \mm@header_madsenfalse
-\newif\ifmm@header_rocket       \mm@header_rocketfalse
-\newif\ifmm@header_hctext       \mm@header_hctextfalse
-\newif\ifmm@header_fctext       \mm@header_fctextfalse
-\newif\ifmm@header_foemargin    \mm@header_foemarginfalse
-\newif\ifmm@header_foemarginalt \mm@header_foemarginaltfalse
-\newif\ifmm@header_hoemargin    \mm@header_hoemarginfalse
+\newif\ifbh@header_book         \bh@header_bookfalse
+\newif\ifbh@header_novel        \bh@header_novelfalse
+\newif\ifbh@header_colorful     \bh@header_colorfulfalse
+\newif\ifbh@header_madsen       \bh@header_madsenfalse
+\newif\ifbh@header_rocket       \bh@header_rocketfalse
+\newif\ifbh@header_hctext       \bh@header_hctextfalse
+\newif\ifbh@header_fctext       \bh@header_fctextfalse
+\newif\ifbh@header_foemargin    \bh@header_foemarginfalse
+\newif\ifbh@header_foemarginalt \bh@header_foemarginaltfalse
+\newif\ifbh@header_hoemargin    \bh@header_hoemarginfalse
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \processaction[\currentmoduleparameter{hdrstyle}]%
-   [       book=>\mm@header_booktrue,
-          novel=>\mm@header_noveltrue,
-           line=>\mm@header_booktrue,
-       colorful=>\mm@header_colorfultrue,
-         madsen=>\mm@header_madsentrue,
-        kaolike=>\mm@header_hoemargintrue,
-         rocket=>\mm@header_rockettrue,
-         hctext=>\mm@header_hctexttrue,
-         fctext=>\mm@header_fctexttrue,
-      foemargin=>\mm@header_foemargintrue,
-   foemarginalt=>\mm@header_foemarginalttrue,
-      hoemargin=>\mm@header_hoemargintrue,
+   [       book=>\bh@header_booktrue,
+          novel=>\bh@header_noveltrue,
+           line=>\bh@header_booktrue,
+       colorful=>\bh@header_colorfultrue,
+         madsen=>\bh@header_madsentrue,
+        kaolike=>\bh@header_hoemargintrue,
+         rocket=>\bh@header_rockettrue,
+         hctext=>\bh@header_hctexttrue,
+         fctext=>\bh@header_fctexttrue,
+      foemargin=>\bh@header_foemargintrue,
+   foemarginalt=>\bh@header_foemarginalttrue,
+      hoemargin=>\bh@header_hoemargintrue,
            none=>\relax,
-     \v!default=>\mm@header_fctexttrue,
-     \v!unknown=>\mm@errorparameter{hdrstyle},]
+     \v!default=>\bh@header_fctexttrue,
+     \v!unknown=>\bh@errorparameter{hdrstyle},]
      
 \processaction[\currentmoduleparameter{doublesided}]%
    [        yes=>{\setuppagenumbering[alternative=doublesided,]},% \ifdoublesided
              no=>\relax,
      \v!default=>\relax,
-     \v!unknown=>\mm@errorparameter{doublesided},]
+     \v!unknown=>\bh@errorparameter{doublesided},]
 
 \processallactionsinset[\currentmoduleparameter{mode}][
-         print=>{\enablemode[mm@mode:print]},
-        kindle=>{\enablemode[mm@mode:kindle]},
-         draft=>{\enablemode[mm@mode:draft]},
+         print=>{\enablemode[bh@mode:print]},
+        kindle=>{\enablemode[bh@mode:kindle]},
+         draft=>{\enablemode[bh@mode:draft]},
     \v!default=>\relax,
-    \v!unknown=>\mm@errorparameter{mode},
+    \v!unknown=>\bh@errorparameter{mode},
 ]
 
 \processallactionsinset[\currentmoduleparameter{extra}][
-        pinyin=>{\enablemode[mm@extra:pinyin]},
-      zhnumber=>{\enablemode[mm@extra:zhnumber]},
-         index=>{\enablemode[mm@extra:index]},
-         bihua=>{\enablemode[mm@extra:bihua]},
-           all=>{\enablemode[mm@extra:pinyin,mm@extra:zhnumber,mm@extra:index,mm@extra:bihua]},
+        pinyin=>{\enablemode[bh@extra:pinyin]},
+      zhnumber=>{\enablemode[bh@extra:zhnumber]},
+         index=>{\enablemode[bh@extra:index]},
+         bihua=>{\enablemode[bh@extra:bihua]},
+           all=>{\enablemode[bh@extra:pinyin,bh@extra:zhnumber,bh@extra:index,bh@extra:bihua]},
           none=>\relax,
     \v!default=>\relax,
     \v!unknown=>\errorparameter{extra},
@@ -118,7 +118,7 @@
 %D \type{\enabledirectives[logs.errors=missing characters]}
 %D 命令檢查字符是否缺失，如果有則停止繼續打印。
 %D 需要注意的是，開啟 draft 模式會拖慢生成文件的速度。
-\startmode[mm@mode:draft]
+\startmode[bh@mode:draft]
   \overfullrule=10pt%
   \version[temporary]
   \enabletrackers[builders.hpack.quality]
@@ -128,7 +128,7 @@
   \showjustification
 \stopmode
 
-\startmode[mm@mode:kindle]
+\startmode[bh@mode:kindle]
   \setupmodule   [fontsize=14pt,papersize=kindle,layout=kindle]
 \stopmode
 
@@ -159,47 +159,47 @@
           gray=>{\setuppalet[reliable]},
           none=>\relax,
     \v!default=>{\setuppalet[creativity]},
-    \v!unknown=>\mm@errorparameter{themecolor},]
+    \v!unknown=>\bh@errorparameter{themecolor},]
 
 \processaction[\currentmoduleparameter{chapterstyle}]%
-   [      line=>\setups{mm@chap:line},
-      colorful=>\setups{mm@chap:colorful},
-        madsen=>\setups{mm@chap:madsen},
-        rocket=>\setups{mm@chap:rocket},
-          hexa=>\setups{mm@chap:hexa},
-        simple=>\setups{mm@chap:simple},
-      classics=>\setups{mm@chap:classics},
-  classicnovel=>\setups{mm@chap:classicnovel},
-       kaolike=>\setups{mm@chap:kaolike},
-       article=>\setups{mm@chap:article},
-       publish=>\setups{mm@chap:publish},
-         ugent=>\setups{mm@chap:ugent},
-          grid=>\setups{mm@chap:grid},
-    brotherton=>\setups{mm@chap:brotherton},
-          dash=>\setups{mm@chap:dash},
-     crosshead=>\setups{mm@chap:crosshead},
-      verville=>\setups{mm@chap:verville},
-      thatcher=>\setups{mm@chap:thatcher},
-       bianchi=>\setups{mm@chap:bianchi},
-      pedersen=>\setups{mm@chap:pedersen},
-          VZ43=>\setups{mm@chap:VZ43},
+   [      line=>\setups{bh@chap:line},
+      colorful=>\setups{bh@chap:colorful},
+        madsen=>\setups{bh@chap:madsen},
+        rocket=>\setups{bh@chap:rocket},
+          hexa=>\setups{bh@chap:hexa},
+        simple=>\setups{bh@chap:simple},
+      classics=>\setups{bh@chap:classics},
+  classicnovel=>\setups{bh@chap:classicnovel},
+       kaolike=>\setups{bh@chap:kaolike},
+       article=>\setups{bh@chap:article},
+       publish=>\setups{bh@chap:publish},
+         ugent=>\setups{bh@chap:ugent},
+          grid=>\setups{bh@chap:grid},
+    brotherton=>\setups{bh@chap:brotherton},
+          dash=>\setups{bh@chap:dash},
+     crosshead=>\setups{bh@chap:crosshead},
+      verville=>\setups{bh@chap:verville},
+      thatcher=>\setups{bh@chap:thatcher},
+       bianchi=>\setups{bh@chap:bianchi},
+      pedersen=>\setups{bh@chap:pedersen},
+          VZ43=>\setups{bh@chap:VZ43},
           none=>\relax,
-    \v!default=>\setups{mm@chap:default},
-    \v!unknown=>\mm@errorparameter{chapterstyle},]
+    \v!default=>\setups{bh@chap:default},
+    \v!unknown=>\bh@errorparameter{chapterstyle},]
 
 \processaction[\currentmoduleparameter{tocstyle}][
-          line=>\setups{mm@toc:line},
-      colorful=>\setups{mm@toc:colorful},
-        madsen=>\setups{mm@toc:madsen},
-        rocket=>\setups{mm@toc:rocket},
-          hexa=>\setups{mm@toc:hexa},
-        simple=>\setups{mm@toc:simple},
-      classics=>\setups{mm@toc:classics},
-  classicnovel=>\setups{mm@toc:classicnovel},
-       kaolike=>\setups{mm@toc:kaolike},
+          line=>\setups{bh@toc:line},
+      colorful=>\setups{bh@toc:colorful},
+        madsen=>\setups{bh@toc:madsen},
+        rocket=>\setups{bh@toc:rocket},
+          hexa=>\setups{bh@toc:hexa},
+        simple=>\setups{bh@toc:simple},
+      classics=>\setups{bh@toc:classics},
+  classicnovel=>\setups{bh@toc:classicnovel},
+       kaolike=>\setups{bh@toc:kaolike},
           none=>\relax,
-    \v!default=>\setups{mm@toc:default},
-    \v!unknown=>\mm@errorparameter{tocstyle},]
+    \v!default=>\setups{bh@toc:default},
+    \v!unknown=>\bh@errorparameter{tocstyle},]
 
 \protect
 \stopmodule

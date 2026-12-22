@@ -253,7 +253,7 @@
 %%%%%%                               zhnumber                              %%%%%%
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-\startmode[mm@extra:zhnumber]
+\startmode[bh@extra:zhnumber]
   \registerctxluafile{t-zhnumber}{}
 
   \installnamespace {zhnumber}
@@ -329,102 +329,134 @@
 %%%%%%                               zhpinyin                              %%%%%%
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-\startmode[mm@extra:pinyin]
+\startmode[bh@extra:pinyin]
+  \definesystemattribute[pinyin][public,global]
   \registerctxluafile{t-pinyin}{}
 
-  \newdimen\pinyinvsep \pinyinvsep=1em
-  \newskip\pinyinhsep  \pinyinhsep=0pt
-  \newskip\pinyinpysep \pinyinpysep=\spaceskip
-
-  \def\pinyinpysepstr{\hskip\pinyinpysep}
-  
   \installnamespace{pinyin}
   \installsimplecommandhandler \????pinyin {pinyin} \????pinyin
 
-  \let\memos_pinyin_normal_setup\setuppinyin
-
-  \overloaded\tolerant\def\setuppinyin#*[#S#1]{%
-    \memos_pinyin_normal_setup[#1]%
-    \pinyinvsep     =\pinyinparameter{vsep}%
-    \pinyinhsep     =\pinyinparameter{hsep}%
-    \pinyinpysep    =\pinyinparameter{pysep}%
-    \def\pinyinratio{\pinyinparameter{ratio}}%
-    \ctxlua{thirddata.pinyin.setup{%
-           multiple=[[\pinyinparameter{multiple}]],%
-      markpolyphone=[[\pinyinparameter{markpolyphone}]]%
-    }}%
-  }
+  % 默认的多音字标记命令。
+  \def\pinyin@defaultmark#1{\inframed[frame=off,background=color,backgroundcolor=themecolor]{#1}}
+  \def\pinyin@markpolyphone@yes{yes}
 
   \setuppinyin[vsep=0pt,
-               hsep=0pt plus 1pt minus 1pt,
+               hsep=0pt,
                pysep=\spaceskip,
-               ratio=0.6,
+               ratio=0.5,
                multiple=no,
-               markpolyphone=no]
+               markpolyphone=no,
+               markcommand=\pinyin@defaultmark]
 
+  % Lua 与 TeX 之间传递注音盒的寄存器。
+  \newbox\pinyinannotbox
+  \newbox\pinyinmarkedbox
+  \newdimen\pinyin@vsep
+  \newdimen\pinyin@hsep
+  \newdimen\pinyin@pysep
+  \newcount\pinyin@markid
+
+  \ctxlua{thirddata.pinyin.setboxes(\number\pinyinannotbox,\number\pinyinmarkedbox)}
+
+  % 冻结当前 markcommand，并按编号定义全局标记宏。
+  \def\pinyin@defmark#1{%
+    \global\advance\pinyin@markid\@ne
+    \expandafter\pinyin@defmark@i\expandafter{\the\pinyin@markid}{#1}}
+
+  % 定义零参数宏 \pinyin@mark@N：用 markcommand 包住整个注音盒。
+  \def\pinyin@defmark@i#1#2{%
+    \expandafter\gdef\csname pinyin@mark@#1\endcsname{%
+      \setbox\pinyinmarkedbox\hbox{#2{\box\pinyinannotbox}}}}
+
+  % 解析 style/color 与 bodystyle/bodycolor 并存入 Lua。
+  \def\pinyin@resolve_state{%
+    \begingroup
+      \usepinyinstyleandcolor{style}{color}%
+      \ctxlua{thirddata.pinyin.storestate("style","color",
+        \ifempty\currentstyleparameter 0\else 1\fi,
+        \ifempty\currentcolorparameter 0\else 1\fi)}%
+    \endgroup
+    \begingroup
+      \usepinyinstyleandcolor{bodystyle}{bodycolor}%
+      \ctxlua{thirddata.pinyin.storestate("bodystyle","bodycolor",
+        \ifempty\currentstyleparameter 0\else 1\fi,
+        \ifempty\currentcolorparameter 0\else 1\fi)}%
+    \endgroup}
+
+  % 应用当前设置：#1 为手动拼音列表（可为空）。
+  \def\pinyin@apply#1{% #1 = manual pinyin list (or empty)
+    \pinyin@vsep=\pinyinparameter{vsep}%
+    \pinyin@hsep=\pinyinparameter{hsep}%
+    \pinyin@pysep=\pinyinparameter{pysep}%
+    \pinyin@resolve_state
+    \edef\pinyin@markpoly{\pinyinparameter{markpolyphone}}%
+    \ifx\pinyin@markpoly\pinyin@markpolyphone@yes
+      \expandafter\pinyin@defmark\expandafter{\pinyinparameter{markcommand}}%
+      \edef\pinyin@currentmarkid{\the\pinyin@markid}%
+    \else
+      \def\pinyin@currentmarkid{0}%
+    \fi
+    \ctxlua{thirddata.pinyin.setattr{%
+      manual=[==[#1]==],%
+      multiple=[[\pinyinparameter{multiple}]],%
+      markpolyphone=[[\pinyinparameter{markpolyphone}]],%
+      ratio=[[\pinyinparameter{ratio}]],%
+      vsep=\number\pinyin@vsep,%
+      hsep=\number\pinyin@hsep,%
+      pysep=\number\dimexpr\pinyin@pysep\relax,%
+      markid=\pinyin@currentmarkid%
+    }}}
+
+  % 开启一个自动注音作用域。
   \tolerant\def\startpinyinscope#*[#1]%
-    {\begingroup\doifnotempty{#1}{\setuppinyin[#1]}%
-     \grabbufferdata[pinyinscope][pinyinscope][startpinyinscope][stoppinyinscope]}
+    {\begingroup
+     \ifparameters#1\else\setuppinyin[#1]\fi
+     \pinyin@apply{}}
 
-  \def\stoppinyinscope{\ctxlua{thirddata.pinyin.process_buffer()}\endgroup}
+  \def\stoppinyinscope{\endgroup}
 
+  % 直接格式化并输出一串拼音。
   \tolerant\def\pinyin#*[#S#1]#:#2%
     {\begingroup
     \ifparameters#1\else\setuppinyin[#1]\fi
     \ctxlua{thirddata.pinyin.format_pinyin_string([==[#2]==])}%
     \endgroup}
 
+  % 给指定文字局部设置拼音或注音参数后输出。
   \tolerant\def\xpinyin#*[#S#1]#*[#S#2]#:#3%
   {\begingroup
     \ifparameter#2\or
       \setuppinyin[#2]%
-      \ctxlua{buffers.assign("xpinyinbuf",[==[#3]==])
-              thirddata.pinyin.process_buffer("xpinyinbuf",[==[#1]==])}%
+      \pinyin@apply{#1}%
     \else
       \ifparameter#1\or
         \ifhastok={#1}
           \setuppinyin[#1]%
-          \ctxlua{buffers.assign("xpinyinbuf",[==[#3]==])
-                  thirddata.pinyin.process_buffer("xpinyinbuf")}%
+          \pinyin@apply{}%
         \else
-          \ctxlua{buffers.assign("xpinyinbuf",[==[#3]==])
-                  thirddata.pinyin.process_buffer("xpinyinbuf",[==[#1]==])}%
+          \pinyin@apply{#1}%
         \fi
       \else
-        \ctxlua{buffers.assign("xpinyinbuf",[==[#3]==])
-                thirddata.pinyin.process_buffer("xpinyinbuf")}%
+        \pinyin@apply{}%
       \fi
     \fi
+    #3%
     \endgroup}
 
+  % 设置单个汉字的拼音数据。
   \def\setpinyin#1#2%
     {\ctxlua{thirddata.pinyin.set(utf.byte([==[#1]==]), [==[#2]==])}}
 
-  \newbox\pinyinbox
-  \newbox\hanzibox
-
-  \def\pinyinannotate#1#2#3%
-    {\dontleavehmode
-    \begingroup
-    \setbox\hanzibox =\hbox{\usepinyinstyleandcolor{bodystyle}{bodycolor}#1}%
-    \setbox\pinyinbox=\hbox{\doif{#3}{true}{}\usepinyinstyleandcolor{style}{color}#2}%
-    \dimen0=\wd\hanzibox
-    \dimen1=\pinyinratio\dimexpr\wd\pinyinbox\relax
-    \ifdim\dimen1>\dimen0 \dimen0=\dimen1\fi
-    \vbox{\hsize\dimen0
-      \lineskip\zeropoint
-      \dp\pinyinbox\zeropoint
-      \hbox to \dimen0{\hss\vrule width0pt height0pt depth\pinyinvsep\relax\scale[width=\dimen1]{\box\pinyinbox}\hss}%
-      \nointerlineskip
-      \hbox to \dimen0{\hss\strut\box\hanzibox\hss}%
-    }\hskip\pinyinhsep\relax
-    \endgroup}
+  % 在 zhpunc 之后挂载注音处理器，保留脚本间距和盘古之白。
+  \appendtoks
+    \ctxlua{thirddata.pinyin.enable()}%
+  \to \everystarttext
 \stopmode
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%%%%%                               zhindex                               %%%%%%
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-\startmode[mm@extra:index]
+\startmode[bh@extra:index]
   \registerctxluafile{t-zhindex}{}
 \stopmode
 
@@ -436,7 +468,7 @@
 
 %% bihua data: https://github.com/skishore/makemeahanzi and https://github.com/chanind/hanzi-writer-data
 
-\startmode[mm@extra:bihua]
+\startmode[bh@extra:bihua]
 \registerctxluafile{t-bihua}{}
 
 \installnamespace {bihua}

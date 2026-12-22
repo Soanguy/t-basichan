@@ -1,7 +1,7 @@
 \permanent\tolerant\protected\def\fixedquad[#1]% we do robust checking
   {\dontleavehmode
    \begingroup
-   \scratchcounter\ifchknumber#1\or\lastchknumber\else\plusthree\fi
+   \scratchcounter\ifchknumber#1\or\lastchknumber\else\plusone\fi
    \zwj\dorecurse\scratchcounter{\kern\emwidth\zwj}%
    \endgroup}
 
@@ -65,10 +65,10 @@
 
 \startluacode
   thirddata        = thirddata or {}
-  thirddata.memos  = thirddata.memos or {}
-  local memos      = thirddata.memos
+  thirddata.basichan  = thirddata.basichan or {}
+  local basichan      = thirddata.basichan
 
-  memos.fullwidthmap = {
+  basichan.fullwidthmap = {
       ["0"]="０",["1"]="１",["2"]="２",["3"]="３",["4"]="４",
       ["5"]="５",["6"]="６",["7"]="７",["8"]="８",["9"]="９",
       ["A"]="Ａ",["B"]="Ｂ",["C"]="Ｃ",["D"]="Ｄ",["E"]="Ｅ",
@@ -89,17 +89,17 @@
       ["\\"]="＼",["~"]="～",["^"]="＾",
   }
 
-  function memos.fullwidthconvert(s)
+  function basichan.fullwidthconvert(s)
       local out = {}
       for _, c in utf8.codes(s) do
           local ch = utf8.char(c)
-          out[#out+1] = memos.fullwidthmap[ch] or ch
+          out[#out+1] = basichan.fullwidthmap[ch] or ch
       end
       return table.concat(out)
   end
 \stopluacode
 
-\def\fullwidth#1{\ctxlua{context(thirddata.memos.fullwidthconvert([==[#1]==]))}}
+\def\fullwidth#1{\ctxlua{context(thirddata.basichan.fullwidthconvert([==[#1]==]))}}
 
 \startluacode
 -- 1. 拦截 HTML 生成：覆盖原生指令
@@ -118,6 +118,49 @@ table.save = function(filename, data)
     return original_save(filename, data)
 end
 \stopluacode
+
+\newbox\origbox
+\newbox\transbox
+\newbox\oneline
+
+\def\getoneLine#1{%
+  \setbox\oneline=\vsplit#1 upto \lineheight
+  \dp\oneline=\zeropoint
+  \box\oneline\par
+}
+
+\def\linepairloop{%
+  \doloop{%
+    \ifvoid\origbox \exitloop \fi
+    \ifvoid\transbox \exitloop \fi
+    \getoneLine\origbox
+    \getoneLine\transbox
+  }%
+}
+
+\define[2]\startlinepair{%
+  \par
+  \begingroup
+    \parindent\zeropoint
+    \setbox\origbox=\vbox{%
+      \lineskiplimit=-\maxdimen
+      \splittopskip=\zeropoint
+      \splitmaxdepth=\maxdimen
+      #1}%
+    \setbox\transbox=\vbox{%
+      \lineskiplimit=-\maxdimen
+      \splittopskip=\zeropoint
+      \splitmaxdepth=\maxdimen
+      #2}%
+    \lineskiplimit=-\maxdimen
+    \linepairloop
+  \endgroup
+  \par
+}
+
+% \startlinepair
+%   {Whether '\ tis nobler in the mind to suffer the slings and arrows of outrageous fortune,}
+%   {默然忍受命运的暴虐的毒箭，或是挺身反抗人世的无涯的苦难，}
 
 %\def\FontAwesomeBrands#1{\getglyphstyled{FontAwesomeBrands}{\tochar{n:#1}}}
 %\def\FontAwesomeRegular#1{\getglyphstyled{FontAwesomeRegular}{\tochar{n:#1}}}

@@ -4,24 +4,23 @@ if not modules then modules = { } end modules ['zhnumber'] = {
     author    = "Based on zhnumber package by Qing Lee",
 }
 
-local match, gmatch, concat, tonumber, floor, abs = 
-      string.match, string.gmatch, table.concat, tonumber, math.floor, math.abs
+local gmatch, concat, tonumber, floor, abs =
+      string.gmatch, table.concat, tonumber, math.floor, math.abs
 
 local context = context
 
-thirddata           = thirddata or { }
-local zhnumber      = thirddata.zhnumber or { }
-thirddata.zhnumber  = zhnumber
+thirddata          = thirddata or { }
+local zhnumber     = thirddata.zhnumber or { }
+thirddata.zhnumber = zhnumber
 
 zhnumber.settings = {
-    zero = "〇",  -- 默认使用〇，可选"零"
+    zero = "〇",  -- 编号类逐位读法（\zhdigit 普通风格）的零
 }
 
--- 数字映射表
--- [200] = "皕" 已经删除了， 几乎没有使用案例
+-- 整数读法映射：0 固定用"零"
 local digits_base = {
     normal = {
-        [0] = "〇",
+        [0] = "零",
         [1] = "一", [2] = "二", [3] = "三", [4] = "四",
         [5] = "五", [6] = "六", [7] = "七", [8] = "八", [9] = "九",
         [10] = "十", [100] = "百", [1000] = "千", [10000] = "万", [100000000] = "亿"
@@ -33,7 +32,7 @@ local digits_base = {
         [10] = "拾", [100] = "佰", [1000] = "仟", [10000] = "萬", [100000000] = "亿"
     },
     all = {
-        [0] = "〇",
+        [0] = "零",
         [1] = "一", [2] = "二", [3] = "三", [4] = "四",
         [5] = "五", [6] = "六", [7] = "七", [8] = "八", [9] = "九",
         [10] = "十", [20] = "廿", [30] = "卅", [40] = "卌",
@@ -41,7 +40,7 @@ local digits_base = {
     }
 }
 
--- 逐位读法字符映射
+-- 逐位读法映射：normal 的零可由 setzero 切换；cap、phone 固定
 local digit_chars = {
     normal = { [0]="〇", [1]="一", [2]="二", [3]="三", [4]="四",
                [5]="五", [6]="六", [7]="七", [8]="八", [9]="九" },
@@ -51,46 +50,93 @@ local digit_chars = {
                [5]="五", [6]="六", [7]="拐", [8]="八", [9]="勾" },
 }
 
+-- 年份逐位读法固定用"〇"
+local year_digit_chars = {
+    [0] = "〇", [1] = "一", [2] = "二", [3] = "三", [4] = "四",
+    [5] = "五", [6] = "六", [7] = "七", [8] = "八", [9] = "九"
+}
+
 -- 天干地支
 local tiangan = { "甲", "乙", "丙", "丁", "戊", "己", "庚", "辛", "壬", "癸" }
-local dizhi = { "子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥" }
+local dizhi   = { "子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥" }
 
--- 星期
-local weekdays = { "日", "一", "二", "三", "四", "五", "六" }
-
--- 设置零的显示方式
-function zhnumber.setzero(char)
-    if char ~= "零" and char ~= "〇" then
-        return
-    end
-    zhnumber.settings.zero = char
-    digits_base.normal[0] = char
-    digits_base.all[0]    = char
-    digit_chars.normal[0] = char
-    -- cap 和 phone 的零固定为"零"和"洞"，不修改
-end
-
--- 获取数字映射表（根据设置选择零）
 local function getdigits(style)
     return digits_base[style] or digits_base.normal
 end
 
--- 中文数字转换函数
+-- 仅接受整数值，否则返回 nil
+local function integer_value(v)
+    local n = tonumber(v)
+    if n and n == n and n ~= math.huge and n ~= -math.huge and floor(n) == n then
+        return n
+    end
+end
+
+-- 统一处理 "-" 与 Unicode 减号 "−"
+local UNICODE_MINUS = "−"
+local function strip_sign(s)
+    if s:sub(1, 1) == "-" then
+        return true, s:sub(2)
+    elseif s:sub(1, 3) == UNICODE_MINUS then
+        return true, s:sub(4)
+    end
+    return false, s
+end
+
+local function all_zero_digits(s)
+    return s ~= "" and not s:find("[^0]")
+end
+
+local function to_uint(s)
+    s = tostring(s)
+    if s:match("^%d+$") then
+        return tonumber(s)
+    end
+end
+
+-- 逐字符读取：非数字字符原样保留；zero_override 用于小数部分强制读"零"
+local function read_digits(str, map, zero_override)
+    local out = {}
+    for c in gmatch(str, ".") do
+        local d = tonumber(c)
+        out[#out + 1] = d and ((d == 0 and zero_override) or map[d]) or c
+    end
+    return concat(out)
+end
+
+local function with_sign(out, negative)
+    return negative and ("负" .. out) or out
+end
+
+-- 设置编号类逐位读法的零；年份固定"〇"，整数/小数/时间固定"零"
+function zhnumber.setzero(char)
+    if char == "零" or char == "〇" then
+        zhnumber.settings.zero = char
+        digit_chars.normal[0] = char
+    end
+end
+
+-- 公历闰年（公元前按前推格里高利历换算为天文纪年）
+local function isleap(year)
+    local y = year > 0 and year or year + 1
+    return (y % 4 == 0 and y % 100 ~= 0) or y % 400 == 0
+end
+
+-- 整数读法
 local function tochinese(n, style)
     style = style or "normal"
     local vector = getdigits(style)
     local result, r = {}, 0
     local negative = false
-    
+
     if n == 0 then
         return vector[0]
     end
-    
     if n < 0 then
         negative = true
         n = abs(n)
     end
-    
+
     while n > 0 do
         if n >= 100000000 then
             local m = floor(n / 100000000)
@@ -129,9 +175,7 @@ local function tochinese(n, style)
             if style == "all" and m > 1 and vector[m * 10] then
                 r = r + 1; result[r] = vector[m * 10]
             else
-                if m > 1 then
-                    r = r + 1; result[r] = vector[m]
-                elseif r > 0 then
+                if m > 1 or r > 0 then
                     r = r + 1; result[r] = vector[m]
                 end
                 r = r + 1; result[r] = vector[10]
@@ -142,82 +186,65 @@ local function tochinese(n, style)
             break
         end
     end
-    
-    -- 处理"一十"的情况
+
     if result[1] == vector[1] and result[2] == vector[10] then
         result[1] = ""
     end
-    
-    local str = concat(result)
-    if negative then
-        str = "负" .. str
-    end
-    return str
+
+    return with_sign(concat(result), negative)
 end
 
--- 小数转换
+-- 小数部分逐位读法：0 固定读"零"，保留末尾的零
 local function todecimal(str, style)
-    style = style or "normal"
-    local vector = getdigits(style)
-    local result = {}
-    
-    for char in gmatch(str, ".") do
-        local digit = tonumber(char)
-        if digit then
-            result[#result + 1] = vector[digit]
-        end
-    end
-    
-    return concat(result)
+    return read_digits(str, getdigits(style or "normal"), "零")
 end
 
--- 分数转换
+-- 分数：不处理带分数，不化简；分母为 0 无输出
 local function tofraction(num, den, style)
-    style = style or "normal"
-    local vector = getdigits(style)
-    
-    if num == 0 then
-        return vector[0]
+    if den == 0 then
+        return ""
     end
-    
-    local result = {}
-    
-    -- 分母
-    result[#result + 1] = tochinese(den, style)
-    
-    -- "分之"
-    result[#result + 1] = "分之"
-    
-    -- 分子
-    result[#result + 1] = tochinese(num, style)
-    
-    return concat(result)
+    if num == 0 then
+        return "零"
+    end
+    return tochinese(den, style) .. "分之" .. tochinese(num, style)
 end
 
--- 内部辅助函数：解析日期参数，返回 year, month, day
--- 解析失败返回 nil
--- 两个数字：第一个 > 12 视为“年/月”，否则视为“月/日”
--- 单数字：按“日”解释，年、月默认为今年本月
+-- 解析日期参数，返回 year, month, day；year < 0 表示公元前
+-- 公元前日期必须写全年/月/日，可写作 -221/1/1 或 公元前221年1月1日
+local BC = "公元前"
 local function parsedate(...)
     local args = { ... }
-    local nums = {}
-    
-    for _, v in ipairs(args) do
-        for num in gmatch(tostring(v), "%d+") do
-            nums[#nums + 1] = tonumber(num)
-        end
+    local parts = {}
+    for i = 1, #args do
+        parts[i] = tostring(args[i])
     end
-    
-    if #nums == 0 or #nums > 3 then
+    local raw = concat(parts, #args == 1 and "" or "/")
+    raw = raw:match("^%s*(.-)%s*$") or raw
+
+    local bc = false
+    local sign, rest = strip_sign(raw)
+    if raw:sub(1, #BC) == BC then
+        bc, raw = true, raw:sub(#BC + 1)
+    elseif sign then
+        bc, raw = true, rest
+    end
+
+    local nums = {}
+    for num in gmatch(raw, "%d+") do
+        nums[#nums + 1] = tonumber(num)
+    end
+    local n = #nums
+    if n == 0 or n > 3 or (bc and n ~= 3) then
         return nil
     end
-    
+
     local year, month, day
-    if #nums == 3 then
+    if n == 3 then
         year, month, day = nums[1], nums[2], nums[3]
     else
-        local now = os.date("*t")   -- 只在需要默认值时调用
-        if #nums == 2 then
+        local now = os.date("*t")
+        if n == 2 then
             if nums[1] > 12 then
                 year, month, day = nums[1], nums[2], 1
             else
@@ -227,325 +254,226 @@ local function parsedate(...)
             year, month, day = now.year, now.month, nums[1]
         end
     end
-    
-    if month < 1 or month > 12 then
+    if bc then
+        year = -year
+    end
+
+    -- 公历无 0 年；1582-10-05 至 1582-10-14 不存在
+    if year == 0 or month < 1 or month > 12 then
         return nil
     end
-    
+    if year == 1582 and month == 10 and day >= 5 and day <= 14 then
+        return nil
+    end
+
     local mdays = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 }
-    local max_day = mdays[month]
-    if month == 2 then
-        local is_leap = (year % 4 == 0 and year % 100 ~= 0) or (year % 400 == 0)
-        if is_leap then
-            max_day = 29
-        end
+    local maxday = mdays[month]
+    if month == 2 and isleap(year) then
+        maxday = 29
     end
-    if day < 1 or day > max_day then
+    if day < 1 or day > maxday then
         return nil
     end
-    
     return year, month, day
 end
 
--- 主转换函数
+-- 数字转换：整数、小数、分数（不含带分数）
 function zhnumber.convert(str, style)
     style = style or "normal"
     str = tostring(str or "")
-    
     if str == "" then
         return ""
     end
-    
-    -- 统一处理负号（支持负数整数、小数、分数）
-    if str:sub(1, 1) == "-" then
-        return "负" .. zhnumber.convert(str:sub(2), style)
+
+    local negative, body = strip_sign(str)
+    if body == "" then
+        return str
     end
-    
-    -- 检查是否为分数
-    local num, den = match(str, "^(%d+)/(%d+)$")
-    if num and den then
-        return tofraction(tonumber(num), tonumber(den), style)
-    end
-    
-    -- 检查是否为小数
-    local int_part, dec_part = match(str, "^(%d*)%.(%d+)$")
-    if int_part or dec_part then
-        local result = {}
-        if int_part and int_part ~= "" then
-            result[#result + 1] = tochinese(tonumber(int_part), style)
-        else
-            result[#result + 1] = getdigits(style)[0]
+
+    -- 分数（分母也可带负号）
+    local ns, ds = body:match("^(%d+)/(.+)$")
+    if ns then
+        local densign, ddigits = strip_sign(ds)
+        if ddigits:match("^%d+$") then
+            local num, den = tonumber(ns), tonumber(ddigits)
+            if den == 0 then
+                return ""
+            end
+            if num == 0 then
+                return "零"
+            end
+            return with_sign(tofraction(num, den, style), negative ~= densign)
         end
-        result[#result + 1] = "点"
-        result[#result + 1] = todecimal(dec_part, style)
-        return concat(result)
     end
-    
-    -- 整数转换
-    local n = tonumber(str)
-    if n then
-        return tochinese(n, style)
+
+    -- 小数（负零归一化为"零"，正零保留逐位读法）
+    local ip, dp = body:match("^(%d*)%.(%d+)$")
+    if ip then
+        local intzero = ip == "" or all_zero_digits(ip)
+        if negative and intzero and all_zero_digits(dp) then
+            return "零"
+        end
+        local int = intzero and "零" or tochinese(tonumber(ip), style)
+        return with_sign(int .. "点" .. todecimal(dp, style), negative)
     end
-    
-    -- 无法转换，返回原字符串
+
+    -- 整数
+    if body:match("^%d+$") then
+        local n = tonumber(body)
+        if n == 0 then
+            return "零"
+        end
+        return with_sign(tochinese(n, style), negative)
+    end
+
     return str
 end
 
--- 逐位读法：直接按字符逐位转换
+-- 逐位读法（负零归一化为"零"）
 function zhnumber.digits(str, style)
     style = style or "normal"
-    str = tostring(str or "")
-    local map = digit_chars[style] or digit_chars.normal
-    local result = {}
-    local negative = false
-
-    if str:sub(1, 1) == "-" then
-        negative = true
-        str = str:sub(2)
+    local negative, body = strip_sign(tostring(str or ""))
+    if negative and all_zero_digits(body) then
+        return "零"
     end
-
-    for char in gmatch(str, ".") do
-        local d = tonumber(char)
-        if d then
-            result[#result + 1] = map[d]
-        else
-            result[#result + 1] = char
-        end
-    end
-
-    local out = concat(result)
-    if negative then
+    local out = read_digits(body, digit_chars[style] or digit_chars.normal)
+    if negative and out ~= "" then
         out = "负" .. out
     end
     return out
 end
 
--- 日期转换
+-- 日期
 function zhnumber.date(...)
     local year, month, day = parsedate(...)
     if not year then
         return ""
     end
-    
-    local result = {}
-    local vector = getdigits("normal")
-    
-    -- 年份（逐位转换）
-    for char in gmatch(tostring(year), ".") do
-        local digit = tonumber(char)
-        if digit then
-            result[#result + 1] = vector[digit]
-        end
-    end
-    result[#result + 1] = "年"
-    
-    -- 月份
-    result[#result + 1] = tochinese(month, "normal")
-    result[#result + 1] = "月"
-    
-    -- 日期
-    result[#result + 1] = tochinese(day, "normal")
-    result[#result + 1] = "日"
-    
-    return concat(result)
+    return (year < 0 and "公元前" or "")
+        .. read_digits(tostring(abs(year)), year_digit_chars)
+        .. "年" .. tochinese(month, "normal") .. "月"
+        .. tochinese(day, "normal") .. "日"
 end
 
--- 时间转换
+-- 时间（24 小时制：0–23 点，或 24:00；分钟不足 10 补"零"）
 function zhnumber.time(hour, minute)
     local h, m
     if minute ~= nil then
-        h = tonumber(tostring(hour):match("%d+") or "")
-        m = tonumber(tostring(minute):match("%d+") or "") or 0
+        h = to_uint(hour)
+        m = tostring(minute) == "" and 0 or to_uint(minute)
     else
-        local hs, ms = tostring(hour):match("^(%d+):?(%d*)$")
-        h = tonumber(hs)
-        m = tonumber(ms) or 0
+        local hs, ms = tostring(hour):match("^(%d+):(%d*)$")
+        if hs then
+            h = tonumber(hs)
+            m = ms ~= "" and tonumber(ms) or 0
+        else
+            h, m = to_uint(hour), 0
+        end
     end
-    
-    if not h then
+
+    if not h or not m or h > 24 or m > 59 or (h == 24 and m ~= 0) then
         return ""
     end
-    
-    local result = {}
-    result[#result + 1] = tochinese(h, "normal")
-    result[#result + 1] = "点"
-    
+
+    local out = tochinese(h, "normal") .. "点"
     if m > 0 then
-        if m < 10 then
-            result[#result + 1] = zhnumber.settings.zero
-        end
-        result[#result + 1] = tochinese(m, "normal")
-        result[#result + 1] = "分"
+        out = out .. (m < 10 and "零" or "") .. tochinese(m, "normal") .. "分"
     end
-    
-    return concat(result)
+    return out
 end
 
--- 星期转换
+-- 星期（Zeller 公式，仅适用于格里高利历 1582-10-15 起）
+local zeller_weekdays = { [0] = "六", "日", "一", "二", "三", "四", "五" }
 function zhnumber.weekday(...)
     local year, month, day = parsedate(...)
-    if not year then
+    if not year
+        or year < 1582
+        or (year == 1582 and (month < 10 or (month == 10 and day < 15))) then
         return ""
     end
-    
-    -- Zeller 公式计算星期
-    local y, m, d = year, month, day
+
+    local y, m = year, month
     if m < 3 then
-        y = y - 1
-        m = m + 12
+        y, m = y - 1, m + 12
     end
-    
     local c = floor(y / 100)
-    y = y % 100
-    
-    local w = (d + floor((m + 1) * 2.6) + y + floor(y / 4) + floor(c / 4) - 2 * c) % 7
-    if w == 0 then w = 7 end
-    
-    return "星期" .. weekdays[w]
+    local yy = y % 100
+    local h = (day + floor(13 * (m + 1) / 5) + yy + floor(yy / 4)
+               + floor(c / 4) + 5 * c) % 7
+    return "星期" .. zeller_weekdays[h]
 end
 
--- 天干转换
+local function pick(list, n)
+    n = integer_value(n)
+    if n and n >= 1 and n <= #list then
+        return list[n]
+    end
+    return ""
+end
+
 function zhnumber.tiangan(n)
-    n = tonumber(n)
-    if not n or n < 1 or n > 10 then
-        return ""
-    end
-    return tiangan[n]
+    return pick(tiangan, n)
 end
 
--- 地支转换
 function zhnumber.dizhi(n)
-    n = tonumber(n)
-    if not n or n < 1 or n > 12 then
-        return ""
-    end
-    return dizhi[n]
+    return pick(dizhi, n)
 end
 
--- 干支转换
 function zhnumber.ganzhi(n)
-    n = tonumber(n)
+    n = integer_value(n)
     if not n or n < 1 or n > 60 then
         return ""
     end
-    
-    local tg_index = (n - 1) % 10 + 1
-    local dz_index = (n - 1) % 12 + 1
-    
-    return tiangan[tg_index] .. dizhi[dz_index]
+    return tiangan[(n - 1) % 10 + 1] .. dizhi[(n - 1) % 12 + 1]
 end
 
--- 年份干支
+-- 年份干支：负数表示公元前，无 0 年
 function zhnumber.ganzhinian(year)
-    year = tonumber(year)
-    if not year then
+    year = integer_value(year)
+    if not year or year == 0 then
         return ""
     end
-    
-    -- 公元4年为甲子年
-    local offset = (year - 4) % 60
-    if offset < 0 then
-        offset = offset + 60
-    end
-    
-    return zhnumber.ganzhi(offset + 1)
+    local astro = year > 0 and year or (year + 1)
+    return zhnumber.ganzhi(((astro - 4) % 60) + 1)
 end
 
--- 注册ConTeXt命令
-interfaces.implement {
-    name = "zhnumber",
-    actions = { zhnumber.convert, context },
-    arguments = { "string", "string" }
-}
+-- ConTeXt 命令注册
+local function command(name, actions, arguments)
+    interfaces.implement {
+        name      = name,
+        actions   = actions,
+        arguments = arguments,
+    }
+end
+
+command("zhnumber",    { zhnumber.convert,    context }, { "string", "string" })
+command("zhdigits",    { zhnumber.digits,     context }, { "string", "string" })
+command("zhdate",      { zhnumber.date,       context }, { "string" })
+command("zhtime",      { zhnumber.time,       context }, { "string" })
+command("zhweekday",   { zhnumber.weekday,    context }, { "string" })
+command("zhtiangan",   { zhnumber.tiangan,    context }, { "integer" })
+command("zhdizhi",     { zhnumber.dizhi,      context }, { "integer" })
+command("zhganzhi",    { zhnumber.ganzhi,     context }, { "integer" })
+command("zhganzhinian", { zhnumber.ganzhinian, context }, { "integer" })
 
 interfaces.implement {
-    name = "zhdigits",
-    actions = { zhnumber.digits, context },
-    arguments = { "string", "string" }
+    name      = "zhsetzero",
+    actions   = zhnumber.setzero,
+    arguments = { "string" },
 }
 
-interfaces.implement {
-    name = "zhdate",
-    actions = { zhnumber.date, context },
-    arguments = { "string" }
-}
+-- 供 \defineconversion 使用的单参数接口
+local function style_command(name, fn, style)
+    interfaces.implement {
+        name      = name,
+        actions   = function(s) context(fn(s, style)) end,
+        arguments = "string",
+    }
+end
 
-interfaces.implement {
-    name = "zhsetzero",
-    actions = zhnumber.setzero,
-    arguments = { "string" }
-}
-
-interfaces.implement {
-    name = "zhtime",
-    actions = { zhnumber.time, context },
-    arguments = { "string" }
-}
-
-interfaces.implement {
-    name = "zhweekday",
-    actions = { zhnumber.weekday, context },
-    arguments = { "string" }
-}
-
-interfaces.implement {
-    name = "zhtiangan",
-    actions = { zhnumber.tiangan, context },
-    arguments = { "integer" }
-}
-
-interfaces.implement {
-    name = "zhdizhi",
-    actions = { zhnumber.dizhi, context },
-    arguments = { "integer" }
-}
-
-interfaces.implement {
-    name = "zhganzhi",
-    actions = { zhnumber.ganzhi, context },
-    arguments = { "integer" }
-}
-
-interfaces.implement {
-    name = "zhganzhinian",
-    actions = { zhnumber.ganzhinian, context },
-    arguments = { "integer" }
-}
-
--- ============================================================
--- 新增：供 \defineconversion 使用的单参数接口
--- ============================================================
-
--- zhnumber.convert 的多种风格
-interfaces.implement {
-    name    = "zhnumber_normal",
-    actions = function(s) context(zhnumber.convert(s, "normal")) end,
-    arguments = "string",
-}
-interfaces.implement {
-    name    = "zhnumber_cap",
-    actions = function(s) context(zhnumber.convert(s, "cap")) end,
-    arguments = "string",
-}
-interfaces.implement {
-    name    = "zhnumber_all",
-    actions = function(s) context(zhnumber.convert(s, "all")) end,
-    arguments = "string",
-}
-
--- zhnumber.digits 的多种风格（逐位读法）
-interfaces.implement {
-    name    = "zhdigits_normal",
-    actions = function(s) context(zhnumber.digits(s, "normal")) end,
-    arguments = "string",
-}
-interfaces.implement {
-    name    = "zhdigits_cap",
-    actions = function(s) context(zhnumber.digits(s, "cap")) end,
-    arguments = "string",
-}
-interfaces.implement {
-    name    = "zhdigits_phone",
-    actions = function(s) context(zhnumber.digits(s, "phone")) end,
-    arguments = "string",
-}
+style_command("zhnumber_normal", zhnumber.convert, "normal")
+style_command("zhnumber_cap",    zhnumber.convert, "cap")
+style_command("zhnumber_all",    zhnumber.convert, "all")
+style_command("zhdigits_normal", zhnumber.digits,  "normal")
+style_command("zhdigits_cap",    zhnumber.digits,  "cap")
+style_command("zhdigits_phone",  zhnumber.digits,  "phone")

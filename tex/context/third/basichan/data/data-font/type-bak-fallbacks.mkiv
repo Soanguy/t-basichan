@@ -5,14 +5,14 @@
 % \definefontfeature [default][default][expansion=conservative, protrusion=quality]
 \startluacode
   thirddata        = thirddata or {}
-  thirddata.memos  = thirddata.memos or {}
-  local memos      = thirddata.memos
+  thirddata.basichan  = thirddata.basichan or {}
+  local basichan      = thirddata.basichan
 
   -- ============================================================
   -- 1. goodies 记录
   -- ============================================================
 
-  function memos.font_helpers_set_goodies_record(fontspec, goodies)
+  function basichan.font_helpers_set_goodies_record(fontspec, goodies)
       if goodies == "" then return end
       local prefix = token.get_macro("??fontfile")
       local base   = fontspec:match("^([^*]+)") or fontspec
@@ -64,7 +64,7 @@
   end
 
   -- 共享引号永远留给 zhpunc 按上下文切换字体，不进入 fallback range。
-  function memos.fallback_range(ranges)
+  function basichan.fallback_range(ranges)
       local set = parse_ranges(ranges)
       for _, c in ipairs(quote_codes) do set[c] = nil end
       return serialize(set)
@@ -91,14 +91,14 @@
 
   local key_cache = {}
 
-  function memos.latinpunct_range_set_by_key(result, key)
+  function basichan.latinpunct_range_set_by_key(result, key)
       local v = key_cache[key]
       if v == nil then
           local s = default_ranges[key]
           if s == nil then
               s = token.get_macro(key)
           end
-          v = memos.fallback_range(s or "")
+          v = basichan.fallback_range(s or "")
           key_cache[key] = v
       end
       token.set_macro(result, v, "global")
@@ -125,31 +125,32 @@
 \def\setLatinPunct[#1]%
   {\ctxlua{thirddata.zhpunc.set_latinpunct_default([==[#1]==])}}
 
-\def\MemosLatinPunctRangeByKey#1%
-  {\ctxlua{thirddata.memos.latinpunct_range_set_by_key(
-     "MemosLatinPunctResult",
+\def\BasicHanLatinPunctRangeByKey#1%
+  {\ctxlua{thirddata.basichan.latinpunct_range_set_by_key(
+     "BasicHanLatinPunctResult",
      "#1")}}
 
 \permanent\tolerant\protected\def\definefontfallbackgoodies
   [#name]#spacer[#font]#spacer[#ranges]#spacer[#settings]#spacer[#goodies]%
   {\doifnotempty{#goodies}{\font_helpers_set_goodies_record{#font}{#goodies}}%
    \let\mathsizesuffix\relax
-   \MemosLatinPunctRangeByKey{#ranges}%
-   \clf_fontcollectiondefine{#name}{#font}{\MemosLatinPunctResult}{#settings}%
+   \BasicHanLatinPunctRangeByKey{#ranges}%
+   \clf_fontcollectiondefine{#name}{#font}{\BasicHanLatinPunctResult}{#settings}%
    \lettonothing\mathsizesuffix}
 
 \unexpanded\def\font_helpers_set_goodies_record#1#2%
-  {\ctxlua{thirddata.memos.font_helpers_set_goodies_record("#1","#2")}}
+  {\ctxlua{thirddata.basichan.font_helpers_set_goodies_record("#1","#2")}}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%%%%%                          字體集設置                                %%%%%%
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %% 警告 第三个参数 字体*特性。特性不可以被**括号**包裹。只能裸露出来，用**逗号**分割特性。
 %% 此外，此时尽量特性中的名称中不包含**特殊字符**，避免解析错误
+
 \definefontfeature [simplified-chinese]  [default]
 \definefontfeature [traditional-chinese] [default]
 \definefontfeature [japanese]            [default]
-\definefontfeature [boldslanted]         [default] [effect={width=0.30,auto=yes,slant=.2}]
+% \definefontfeature [boldslanted]         [default] [effect={width=0.30,auto=yes,slant=.2}]
 \definefontfeature [latin-default][
                     language=dflt,mode=node,kern=yes,%
                     %lnum=yes,pnum=yes,tnum=no,
@@ -158,7 +159,7 @@
                     trep=yes,liga=yes,tlig=yes,itlc=yes,
                     ]
 \definefontfeature [fbk-default]  [latin-default]
-\definefontfeature [fbk-slanted]  [latin-default] []
+\definefontfeature [fbk-slanted]  [latin-default]
 \definefontfeature [w-400slanted] [latin-default] [axis={wght=400}]
 \definefontfeature [fbk-slanted-mono] []
 \definefontfeature [fbk-smallcaps] [smallcaps]
@@ -181,61 +182,6 @@
 \definefontfeature [f:onum]        [lnum=no,pnum=no,onum=yes,liga=yes,kern=yes]
 \definefontfeature [f:tnum]        [mode=node,pnum=no,tnum=yes]
 \definefontfeature [f:caps]        [always][smcp=yes]
-
-\def\fakesc{\begingroup%
-    \let\par=\space\obeylines\obeyspaces%
-    \let\myspace=\space\dosmallcaps}
-\def\dosmallcaps#1{\dosc#1\end\endgroup}
-\def\dosc#1{% assumes #1 is a sequence of characters
-    \ifx#1\end \let\next=\relax
-        \else\if#1\space \myspace\let\myspace=\relax% skip repeated spaces
-             \else\ifnum\lccode`#1=`#1{\csname\fontstyle x\endcsname \uppercase{#1}}%
-             % change \tfx to your desired size
-                  \else #1\fi
-                  \let\myspace=\space
-             \fi
-        \let\next=\dosc
-   \fi\next}
-   
-%{\it Not everyone is a typographer to
-%produce the appropriate fine-typography glyphs
-%for their favourite font to cater to
-%a particular style. Why should the system impose
-%\fakesc{"super-duper" Typography}
-%on users when they are willing to settle for less?
-%\fakesc{Watch out  for returns.}}
-\def\reset_every_font_action{%
-   \redoconvertfont % just in case a pagebreak occurs
-   \the\everybodyfont
-   \the\everyglobalbodyfont
-   \saveinterlinespace}
-\let\resetfont\fullrestoreglobalbodyfont
-% reset font style, like rm to ss.
-\unexpanded\def\resetfontstyle
-  {\font_basics_switch_style\globalfontstyle
-   \reset_every_font_action}
-\unexpanded\def\resetfontalter
-  {\let\fontface\defaultfontface
-   \tf\reset_every_font_action}
-% reset font size, like 12pt to 11pt.
-\unexpanded\def\resetfontsize
-  {\let\fontsize\defaultfontsize
-  %  \let\fontbody\defaultfontbody
-  %  \let\fontface\defaultfontface
-   \currentxfontsize\zerocount
-   \font_basics_switch_points\normalizedglobalbodyfontsize
-   \reset_every_font_action}
-\def\resetfont[#1]{
-    \edef\p_currentfontclass{\defaultfontclass}
-    \edef\p_currentfontbody{\fontbody}
-    \edef\p_currentfontsize{\fontsize}
-    \edef\p_currentfontface{\fontface}
-    \edef\p_currentfontstyle{\defaultfontstyle}
-    \edef\p_currentfontalternative{\defaultfontalternative}
-    \doif{#1}{class}{\switchtobodyfont[\currentfontclass]}%???
-    \doif{#1}{style}{\csname \currentfontstyle\endcsname}
-    \doif{#1}{alternative}{\csname \currentfontalternative\endcsname}
-}
 
 %常用标点    2000–206F
 %上标及下标  2070–209F
@@ -316,35 +262,35 @@
 \stopsetups
 
 \startsetups fallback:handw:cormorant
-  \definefontfallbackgoodies[fallback-handwextralight]        [CormorantUpright-Light*fbk-default]           [cormorantfallback] [force=yes5]
-  \definefontfallbackgoodies[fallback-handwextralightitalic]  [CormorantGaramond-LightItalic*fbk-default]    [cormorantfallback] [force=yes5]
-  \definefontfallbackgoodies[fallback-handwlight]             [CormorantUpright-Light*fbk-default]           [cormorantfallback] [force=yes5]
-  \definefontfallbackgoodies[fallback-handwlightitalic]       [CormorantGaramond-LightItalic*fbk-default]    [cormorantfallback] [force=yes5]
-  \definefontfallbackgoodies[fallback-handw]                  [CormorantUpright-Medium*fbk-default]          [cormorantfallback] [force=yes5]
-  \definefontfallbackgoodies[fallback-handwitalic]            [CormorantGaramond-MediumItalic*fbk-default]   [cormorantfallback] [force=yes5]
-  \definefontfallbackgoodies[fallback-handwmedium]            [CormorantUpright-SemiBold*fbk-default]        [cormorantfallback] [force=yes5]
-  \definefontfallbackgoodies[fallback-handwmediumitalic]      [CormorantGaramond-SemiBoldItalic*fbk-default] [cormorantfallback] [force=yes5]
-  \definefontfallbackgoodies[fallback-handwbold]              [CormorantUpright-Bold*fbk-default]            [cormorantfallback] [force=yes5]
-  \definefontfallbackgoodies[fallback-handwbolditalic]        [CormorantGaramond-BoldItalic*fbk-default]     [cormorantfallback] [force=yes5]
-  \definefontfallbackgoodies[fallback-handwslanted]           [CormorantUpright-Medium*fbk-slanted]          [cormorantfallback] [force=yes5]
-  \definefontfallbackgoodies[fallback-handwboldslanted]       [CormorantUpright-Bold*fbk-slanted]            [cormorantfallback] [force=yes5]
-  \definefontfallbackgoodies[fallback-handwcaps]              [CormorantSC-Medium*fbk-smallcaps]             [cormorantfallback] [force=yes5]
+  \definefontfallbackgoodies[fallback-handwextralight]        [CormorantUpright-Light*fbk-default]           [cormorantfallback] [force=yes]
+  \definefontfallbackgoodies[fallback-handwextralightitalic]  [CormorantGaramond-LightItalic*fbk-default]    [cormorantfallback] [force=yes]
+  \definefontfallbackgoodies[fallback-handwlight]             [CormorantUpright-Light*fbk-default]           [cormorantfallback] [force=yes]
+  \definefontfallbackgoodies[fallback-handwlightitalic]       [CormorantGaramond-LightItalic*fbk-default]    [cormorantfallback] [force=yes]
+  \definefontfallbackgoodies[fallback-handw]                  [CormorantUpright-Medium*fbk-default]          [cormorantfallback] [force=yes]
+  \definefontfallbackgoodies[fallback-handwitalic]            [CormorantGaramond-MediumItalic*fbk-default]   [cormorantfallback] [force=yes]
+  \definefontfallbackgoodies[fallback-handwmedium]            [CormorantUpright-SemiBold*fbk-default]        [cormorantfallback] [force=yes]
+  \definefontfallbackgoodies[fallback-handwmediumitalic]      [CormorantGaramond-SemiBoldItalic*fbk-default] [cormorantfallback] [force=yes]
+  \definefontfallbackgoodies[fallback-handwbold]              [CormorantUpright-Bold*fbk-default]            [cormorantfallback] [force=yes]
+  \definefontfallbackgoodies[fallback-handwbolditalic]        [CormorantGaramond-BoldItalic*fbk-default]     [cormorantfallback] [force=yes]
+  \definefontfallbackgoodies[fallback-handwslanted]           [CormorantUpright-Medium*fbk-slanted]          [cormorantfallback] [force=yes]
+  \definefontfallbackgoodies[fallback-handwboldslanted]       [CormorantUpright-Bold*fbk-slanted]            [cormorantfallback] [force=yes]
+  \definefontfallbackgoodies[fallback-handwcaps]              [CormorantSC-Medium*fbk-smallcaps]             [cormorantfallback] [force=yes]
 \stopsetups
 
 \startsetups fallback:handw:cormorantlight
-  \definefontfallbackgoodies[fallback-handwextralight]        [CormorantUpright-Light*fbk-default]           [cormorantfallback] [force=yes5]
-  \definefontfallbackgoodies[fallback-handwextralightitalic]  [CormorantGaramond-LightItalic*fbk-default]    [cormorantfallback] [force=yes5]
-  \definefontfallbackgoodies[fallback-handwlight]             [CormorantUpright-Light*fbk-default]           [cormorantfallback] [force=yes5]
-  \definefontfallbackgoodies[fallback-handwlightitalic]       [CormorantGaramond-LightItalic*fbk-default]    [cormorantfallback] [force=yes5]
-  \definefontfallbackgoodies[fallback-handw]                  [CormorantUpright-Regular*fbk-default]         [cormorantfallback] [force=yes5]
-  \definefontfallbackgoodies[fallback-handwitalic]            [CormorantGaramond-Italic*fbk-default]         [cormorantfallback] [force=yes5]
-  \definefontfallbackgoodies[fallback-handwmedium]            [CormorantUpright-SemiBold*fbk-default]        [cormorantfallback] [force=yes5]
-  \definefontfallbackgoodies[fallback-handwmediumitalic]      [CormorantGaramond-SemiBoldItalic*fbk-default] [cormorantfallback] [force=yes5]
-  \definefontfallbackgoodies[fallback-handwbold]              [CormorantUpright-Bold*fbk-default]            [cormorantfallback] [force=yes5]
-  \definefontfallbackgoodies[fallback-handwbolditalic]        [CormorantGaramond-BoldItalic*fbk-default]     [cormorantfallback] [force=yes5]
-  \definefontfallbackgoodies[fallback-handwslanted]           [CormorantUpright-Regular*fbk-slanted]         [cormorantfallback] [force=yes5]
-  \definefontfallbackgoodies[fallback-handwboldslanted]       [CormorantUpright-Bold*fbk-slanted]            [cormorantfallback] [force=yes5]
-  \definefontfallbackgoodies[fallback-handwcaps]              [CormorantSC-Regular*fbk-smallcaps]            [cormorantfallback] [force=yes5]
+  \definefontfallbackgoodies[fallback-handwextralight]        [CormorantUpright-Light*fbk-default]           [cormorantfallback] [force=yes]
+  \definefontfallbackgoodies[fallback-handwextralightitalic]  [CormorantGaramond-LightItalic*fbk-default]    [cormorantfallback] [force=yes]
+  \definefontfallbackgoodies[fallback-handwlight]             [CormorantUpright-Light*fbk-default]           [cormorantfallback] [force=yes]
+  \definefontfallbackgoodies[fallback-handwlightitalic]       [CormorantGaramond-LightItalic*fbk-default]    [cormorantfallback] [force=yes]
+  \definefontfallbackgoodies[fallback-handw]                  [CormorantUpright-Regular*fbk-default]         [cormorantfallback] [force=yes]
+  \definefontfallbackgoodies[fallback-handwitalic]            [CormorantGaramond-Italic*fbk-default]         [cormorantfallback] [force=yes]
+  \definefontfallbackgoodies[fallback-handwmedium]            [CormorantUpright-SemiBold*fbk-default]        [cormorantfallback] [force=yes]
+  \definefontfallbackgoodies[fallback-handwmediumitalic]      [CormorantGaramond-SemiBoldItalic*fbk-default] [cormorantfallback] [force=yes]
+  \definefontfallbackgoodies[fallback-handwbold]              [CormorantUpright-Bold*fbk-default]            [cormorantfallback] [force=yes]
+  \definefontfallbackgoodies[fallback-handwbolditalic]        [CormorantGaramond-BoldItalic*fbk-default]     [cormorantfallback] [force=yes]
+  \definefontfallbackgoodies[fallback-handwslanted]           [CormorantUpright-Regular*fbk-slanted]         [cormorantfallback] [force=yes]
+  \definefontfallbackgoodies[fallback-handwboldslanted]       [CormorantUpright-Bold*fbk-slanted]            [cormorantfallback] [force=yes]
+  \definefontfallbackgoodies[fallback-handwcaps]              [CormorantSC-Regular*fbk-smallcaps]            [cormorantfallback] [force=yes]
 \stopsetups
 
 %%%%%%%%%%%%%%%%%%%%
@@ -815,43 +761,43 @@
 %%%%%%%%%%%%%%%%%%%%
 
 \startsetups fallback:serif:modern
-  \definefontfallbackgoodies[fallback-serif]           [name:lmroman10regular*fbk-default]    [fallbackrange][force=yes,rscale=\mm@serifrscale][modern-text]
-  \definefontfallbackgoodies[fallback-serifbold]       [name:lmroman10bold*fbk-default]       [fallbackrange][force=yes,rscale=\mm@serifrscale][modern-text]
-  \definefontfallbackgoodies[fallback-serifitalic]     [name:lmroman10italic*fbk-default]     [fallbackrange][force=yes,rscale=\mm@serifrscale][modern-text]
-  \definefontfallbackgoodies[fallback-serifbolditalic] [name:lmroman10bolditalic*fbk-default] [fallbackrange][force=yes,rscale=\mm@serifrscale][modern-text]
-  \definefontfallbackgoodies[fallback-serifslanted]    [name:lmromanslant10regular]           [fallbackrange][force=yes,rscale=\mm@serifrscale][modern-text]
-  \definefontfallbackgoodies[fallback-serifboldslanted][name:lmromanslant10bold]              [fallbackrange][force=yes,rscale=\mm@serifrscale][modern-text]
-  \definefontfallbackgoodies[fallback-serifcaps]       [name:lmromancaps10regular]            [fallbackrange][force=yes,rscale=\mm@serifrscale][modern-text]
+  \definefontfallbackgoodies[fallback-serif]           [name:lmroman10regular*fbk-default]    [fallbackrange][force=yes,rscale=\bh@serifrscale][modern-text]
+  \definefontfallbackgoodies[fallback-serifbold]       [name:lmroman10bold*fbk-default]       [fallbackrange][force=yes,rscale=\bh@serifrscale][modern-text]
+  \definefontfallbackgoodies[fallback-serifitalic]     [name:lmroman10italic*fbk-default]     [fallbackrange][force=yes,rscale=\bh@serifrscale][modern-text]
+  \definefontfallbackgoodies[fallback-serifbolditalic] [name:lmroman10bolditalic*fbk-default] [fallbackrange][force=yes,rscale=\bh@serifrscale][modern-text]
+  \definefontfallbackgoodies[fallback-serifslanted]    [name:lmromanslant10regular]           [fallbackrange][force=yes,rscale=\bh@serifrscale][modern-text]
+  \definefontfallbackgoodies[fallback-serifboldslanted][name:lmromanslant10bold]              [fallbackrange][force=yes,rscale=\bh@serifrscale][modern-text]
+  \definefontfallbackgoodies[fallback-serifcaps]       [name:lmromancaps10regular]            [fallbackrange][force=yes,rscale=\bh@serifrscale][modern-text]
 \stopsetups
 
 \startsetups fallback:sans:modern
-  \definefontfallbackgoodies[fallback-sans]            [name:lmsans10regular*fbk-default]     [fallbackrange][force=yes,rscale=\mm@sansrscale][modern-text]
-  \definefontfallbackgoodies[fallback-sansbold]        [name:lmsans10bold*fbk-default]        [fallbackrange][force=yes,rscale=\mm@sansrscale][modern-text]
-  \definefontfallbackgoodies[fallback-sansitalic]      [name:lmsans10oblique*fbk-default]     [fallbackrange][force=yes,rscale=\mm@sansrscale][modern-text]
-  \definefontfallbackgoodies[fallback-sansbolditalic]  [name:lmsans10boldoblique*fbk-default] [fallbackrange][force=yes,rscale=\mm@sansrscale][modern-text]
-  \definefontfallbackgoodies[fallback-sansslanted]     [name:lmsans10oblique]                 [fallbackrange][force=yes,rscale=\mm@sansrscale][modern-text]
-  \definefontfallbackgoodies[fallback-sansboldslanted] [name:lmsans10boldoblique]             [fallbackrange][force=yes,rscale=\mm@sansrscale][modern-text]
-  \definefontfallbackgoodies[fallback-sanscaps]        [libertinussans-regular*fbk-smallcaps] [fallbackrange][force=yes,rscale=\mm@sansrscale][modern-text]
+  \definefontfallbackgoodies[fallback-sans]            [name:lmsans10regular*fbk-default]     [fallbackrange][force=yes,rscale=\bh@sansrscale][modern-text]
+  \definefontfallbackgoodies[fallback-sansbold]        [name:lmsans10bold*fbk-default]        [fallbackrange][force=yes,rscale=\bh@sansrscale][modern-text]
+  \definefontfallbackgoodies[fallback-sansitalic]      [name:lmsans10oblique*fbk-default]     [fallbackrange][force=yes,rscale=\bh@sansrscale][modern-text]
+  \definefontfallbackgoodies[fallback-sansbolditalic]  [name:lmsans10boldoblique*fbk-default] [fallbackrange][force=yes,rscale=\bh@sansrscale][modern-text]
+  \definefontfallbackgoodies[fallback-sansslanted]     [name:lmsans10oblique]                 [fallbackrange][force=yes,rscale=\bh@sansrscale][modern-text]
+  \definefontfallbackgoodies[fallback-sansboldslanted] [name:lmsans10boldoblique]             [fallbackrange][force=yes,rscale=\bh@sansrscale][modern-text]
+  \definefontfallbackgoodies[fallback-sanscaps]        [libertinussans-regular*fbk-smallcaps] [fallbackrange][force=yes,rscale=\bh@sansrscale][modern-text]
 \stopsetups
 
 \startsetups fallback:mono:modern
-  \definefontfallbackgoodies[fallback-mono]            [name:lmmono10regular]                 [fallbackrange][force=yes,rscale=\mm@monorscale][modern-text]
-  \definefontfallbackgoodies[fallback-monobold]        [name:lmmonolt10bold]                  [fallbackrange][force=yes,rscale=\mm@monorscale][modern-text]
-  \definefontfallbackgoodies[fallback-monoitalic]      [name:lmmonoslant10regular]            [fallbackrange][force=yes,rscale=\mm@monorscale][modern-text]
-  \definefontfallbackgoodies[fallback-monobolditalic]  [name:lmmonolt10boldoblique]           [fallbackrange][force=yes,rscale=\mm@monorscale][modern-text]
-  \definefontfallbackgoodies[fallback-monoslanted]     [name:lmmonoslant10regular]            [fallbackrange][force=yes,rscale=\mm@monorscale][modern-text]
-  \definefontfallbackgoodies[fallback-monoboldslanted] [name:lmmonolt10boldoblique]           [fallbackrange][force=yes,rscale=\mm@monorscale][modern-text]
-  \definefontfallbackgoodies[fallback-monocaps]        [name:lmmonocaps10]                    [fallbackrange][force=yes,rscale=\mm@monorscale][modern-text]
+  \definefontfallbackgoodies[fallback-mono]            [name:lmmono10regular]                 [fallbackrange][force=yes,rscale=\bh@monorscale][modern-text]
+  \definefontfallbackgoodies[fallback-monobold]        [name:lmmonolt10bold]                  [fallbackrange][force=yes,rscale=\bh@monorscale][modern-text]
+  \definefontfallbackgoodies[fallback-monoitalic]      [name:lmmonoslant10regular]            [fallbackrange][force=yes,rscale=\bh@monorscale][modern-text]
+  \definefontfallbackgoodies[fallback-monobolditalic]  [name:lmmonolt10boldoblique]           [fallbackrange][force=yes,rscale=\bh@monorscale][modern-text]
+  \definefontfallbackgoodies[fallback-monoslanted]     [name:lmmonoslant10regular]            [fallbackrange][force=yes,rscale=\bh@monorscale][modern-text]
+  \definefontfallbackgoodies[fallback-monoboldslanted] [name:lmmonolt10boldoblique]           [fallbackrange][force=yes,rscale=\bh@monorscale][modern-text]
+  \definefontfallbackgoodies[fallback-monocaps]        [name:lmmonocaps10]                    [fallbackrange][force=yes,rscale=\bh@monorscale][modern-text]
 \stopsetups
 
 \startsetups fallback:handw:modern
-  \definefontfallbackgoodies[fallback-handw]           [name:lmroman10regular*fbk-default]    [fallbackrange][force=yes,rscale=\mm@handwrscale][modern-text]
-  \definefontfallbackgoodies[fallback-handwbold]       [name:lmroman10bold*fbk-default]       [fallbackrange][force=yes,rscale=\mm@handwrscale][modern-text]
-  \definefontfallbackgoodies[fallback-handwitalic]     [name:lmroman10italic*fbk-default]     [fallbackrange][force=yes,rscale=\mm@handwrscale][modern-text]
-  \definefontfallbackgoodies[fallback-handwbolditalic] [name:lmroman10bolditalic*fbk-default] [fallbackrange][force=yes,rscale=\mm@handwrscale][modern-text]
-  \definefontfallbackgoodies[fallback-handwslanted]    [name:lmromanslant10regular]           [fallbackrange][force=yes,rscale=\mm@handwrscale][modern-text]
-  \definefontfallbackgoodies[fallback-handwboldslanted][name:lmromanslant10bold]              [fallbackrange][force=yes,rscale=\mm@handwrscale][modern-text]
-  \definefontfallbackgoodies[fallback-handwcaps]       [name:lmromancaps10regular]            [fallbackrange][force=yes,rscale=\mm@handwrscale][modern-text]
+  \definefontfallbackgoodies[fallback-handw]           [name:lmroman10regular*fbk-default]    [fallbackrange][force=yes,rscale=\bh@handwrscale][modern-text]
+  \definefontfallbackgoodies[fallback-handwbold]       [name:lmroman10bold*fbk-default]       [fallbackrange][force=yes,rscale=\bh@handwrscale][modern-text]
+  \definefontfallbackgoodies[fallback-handwitalic]     [name:lmroman10italic*fbk-default]     [fallbackrange][force=yes,rscale=\bh@handwrscale][modern-text]
+  \definefontfallbackgoodies[fallback-handwbolditalic] [name:lmroman10bolditalic*fbk-default] [fallbackrange][force=yes,rscale=\bh@handwrscale][modern-text]
+  \definefontfallbackgoodies[fallback-handwslanted]    [name:lmromanslant10regular]           [fallbackrange][force=yes,rscale=\bh@handwrscale][modern-text]
+  \definefontfallbackgoodies[fallback-handwboldslanted][name:lmromanslant10bold]              [fallbackrange][force=yes,rscale=\bh@handwrscale][modern-text]
+  \definefontfallbackgoodies[fallback-handwcaps]       [name:lmromancaps10regular]            [fallbackrange][force=yes,rscale=\bh@handwrscale][modern-text]
 \stopsetups
 
 %%%%%%%%%%%%%%%%%%%%%%%
@@ -1047,20 +993,6 @@
   \definefontfallbackgoodies[fallback-handwcaps]         [file:PlayfairRomanVF.ttf*w-400-8,fbk-smallcaps][fallbackrange] [force=yes,rscale=1.15]
 \stopsetups
 
-\startsetups fallback:handw:playfair12pt
-  \definefontfallbackgoodies[fallback-handwlight]        [file:PlayfairRomanVF.ttf*w-360-12]              [fallbackrange] [force=yes,rscale=1.15]
-  \definefontfallbackgoodies[fallback-handwlightitalic]  [file:PlayfairItalicVF.ttf*w-360-12]             [fallbackrange] [force=yes,rscale=1.15]
-  \definefontfallbackgoodies[fallback-handw]             [file:PlayfairRomanVF.ttf*w-400-12]              [fallbackrange] [force=yes,rscale=1.15]
-  \definefontfallbackgoodies[fallback-handwitalic]       [file:PlayfairItalicVF.ttf*w-400-12]             [fallbackrange] [force=yes,rscale=1.15]
-  \definefontfallbackgoodies[fallback-handwbold]         [file:PlayfairRomanVF.ttf*w-700-12]              [fallbackrange] [force=yes,rscale=1.15]
-  \definefontfallbackgoodies[fallback-handwbolditalic]   [file:PlayfairItalicVF.ttf*w-700-12]             [fallbackrange] [force=yes,rscale=1.15]
-  \definefontfallbackgoodies[fallback-handwmedium]       [file:PlayfairRomanVF.ttf*w-500-12]              [fallbackrange] [force=yes,rscale=1.15]
-  \definefontfallbackgoodies[fallback-handwmediumitalic] [file:PlayfairItalicVF.ttf*w-500-12]             [fallbackrange] [force=yes,rscale=1.15]
-  \definefontfallbackgoodies[fallback-handwslanted]      [file:PlayfairRomanVF.ttf*w-400-12,f@k-slanted]  [fallbackrange] [force=yes,rscale=1.15]
-  \definefontfallbackgoodies[fallback-handwboldslanted]  [file:PlayfairRomanVF.ttf*w-700-12,f@k-slanted]  [fallbackrange] [force=yes,rscale=1.15]
-  \definefontfallbackgoodies[fallback-handwcaps]         [file:PlayfairRomanVF.ttf*w-400-12,fbk-smallcaps][fallbackrange] [force=yes,rscale=1.15]
-\stopsetups
-
 \startsetups fallback:serif:playfair12pt
   \definefontfallbackgoodies[fallback-seriflight]        [file:PlayfairRomanVF.ttf*w-360-12]              [fallbackrange] [force=yes,rscale=1.15]
   \definefontfallbackgoodies[fallback-seriflightitalic]  [file:PlayfairItalicVF.ttf*w-360-12]             [fallbackrange] [force=yes,rscale=1.15]
@@ -1073,6 +1005,20 @@
   \definefontfallbackgoodies[fallback-serifslanted]      [file:PlayfairRomanVF.ttf*w-400-12,f@k-slanted]  [fallbackrange] [force=yes,rscale=1.15]
   \definefontfallbackgoodies[fallback-serifboldslanted]  [file:PlayfairRomanVF.ttf*w-700-12,f@k-slanted]  [fallbackrange] [force=yes,rscale=1.15]
   \definefontfallbackgoodies[fallback-serifcaps]         [file:PlayfairRomanVF.ttf*w-400-12,fbk-smallcaps][fallbackrange] [force=yes,rscale=1.15]
+\stopsetups
+
+\startsetups fallback:handw:playfair12pt
+  \definefontfallbackgoodies[fallback-handwlight]        [file:PlayfairRomanVF.ttf*w-360-12]              [fallbackrange] [force=yes,rscale=1.15]
+  \definefontfallbackgoodies[fallback-handwlightitalic]  [file:PlayfairItalicVF.ttf*w-360-12]             [fallbackrange] [force=yes,rscale=1.15]
+  \definefontfallbackgoodies[fallback-handw]             [file:PlayfairRomanVF.ttf*w-400-12]              [fallbackrange] [force=yes,rscale=1.15]
+  \definefontfallbackgoodies[fallback-handwitalic]       [file:PlayfairItalicVF.ttf*w-400-12]             [fallbackrange] [force=yes,rscale=1.15]
+  \definefontfallbackgoodies[fallback-handwbold]         [file:PlayfairRomanVF.ttf*w-700-12]              [fallbackrange] [force=yes,rscale=1.15]
+  \definefontfallbackgoodies[fallback-handwbolditalic]   [file:PlayfairItalicVF.ttf*w-700-12]             [fallbackrange] [force=yes,rscale=1.15]
+  \definefontfallbackgoodies[fallback-handwmedium]       [file:PlayfairRomanVF.ttf*w-500-12]              [fallbackrange] [force=yes,rscale=1.15]
+  \definefontfallbackgoodies[fallback-handwmediumitalic] [file:PlayfairItalicVF.ttf*w-500-12]             [fallbackrange] [force=yes,rscale=1.15]
+  \definefontfallbackgoodies[fallback-handwslanted]      [file:PlayfairRomanVF.ttf*w-400-12,f@k-slanted]  [fallbackrange] [force=yes,rscale=1.15]
+  \definefontfallbackgoodies[fallback-handwboldslanted]  [file:PlayfairRomanVF.ttf*w-700-12,f@k-slanted]  [fallbackrange] [force=yes,rscale=1.15]
+  \definefontfallbackgoodies[fallback-handwcaps]         [file:PlayfairRomanVF.ttf*w-400-12,fbk-smallcaps][fallbackrange] [force=yes,rscale=1.15]
 \stopsetups
 
 \startsetups fallback:handw:playfair16pt

@@ -8,7 +8,7 @@
   \definecolor [pagebackground]   [x=fefefc]
 
   % ---------- 正文近黑（新增） ----------
-  \definecolor [textblack]      [x=1f1f1f]
+  \definecolor [textblack]      [x=000000]
 
   % ---------- 红色系 ----------
   \definecolor [basered]     [x=d70c19]
@@ -284,15 +284,15 @@ leftmargindistance=\dimexpr 1\paperwidth/36\relax,,
           footer=\dimexpr 2\paperheight/(\layoutparameter{vdhnumber} + 3) -\layoutparameter\c!bottomspace -\layoutparameter\c!footerdistance\relax,
 ]
 
-\setuppapersize  [\moduleparameter{memos}{papersize}]
+\setuppapersize  [\moduleparameter{basichan}{papersize}]
 %% 因为 hermes 需要页面大小， 所以必须先设置页面尺寸。
 %% must load font first,then can get real text fontsize(1em)
 
 % 只關心每行寬度每列高度和邊注寬度。其他的依照 1:√2 的比例切割（只是粗略）
-\newcount\c_textcount     \c_textcount   =\moduleparameter{memos}{textcount}\relax
-\newcount\c_heightcount   \c_heightcount =\moduleparameter{memos}{heightcount}\relax
-\newcount\c_margincount   \c_margincount =\moduleparameter{memos}{margincount}\relax
-\newcount\c_mediumcount   \c_mediumcount =\moduleparameter{memos}{margindistancecount}\relax
+\newcount\c_textcount     \c_textcount   =\moduleparameter{basichan}{textcount}\relax
+\newcount\c_heightcount   \c_heightcount =\moduleparameter{basichan}{heightcount}\relax
+\newcount\c_margincount   \c_margincount =\moduleparameter{basichan}{margincount}\relax
+\newcount\c_mediumcount   \c_mediumcount =\moduleparameter{basichan}{margindistancecount}\relax
 \newdimen\d_marginwidth   \d_marginwidth =\dimexpr\bodyfontsize*\c_margincount\relax
 \newdimen\d_lineheight    \d_lineheight  =\dimexpr\lineheight*\c_heightcount-\strutheight+\topskip\relax
 
@@ -311,7 +311,7 @@ leftmargindistance=\dimexpr 1\paperwidth/36\relax,,
   local mw = tex.getdimen("d_marginwidth")
   local twr = tc * bs -- 每行字數是必要設置
 
-  local expanded_value = token.getexpansion("\\moduleparameter{memos}{ratio}")
+  local expanded_value = token.getexpansion("\\moduleparameter{basichan}{ratio}")
   local ratio = tonumber(expanded_value) or 1.414
 
   local Lm, Lmm, Lml, Lmr, Rmr, Rml, Rm, Rmm
@@ -382,15 +382,15 @@ leftmargindistance=\dimexpr 1\paperwidth/36\relax,,
 
 %%%%% \section{layout}
 \definelayout [madsen]  [exotic]
-\definelayout [default] [\moduleparameter{memos}{layout}]
-\setuplayout  [\moduleparameter{memos}{layout}]
+\definelayout [default] [\moduleparameter{basichan}{layout}]
+\setuplayout  [\moduleparameter{basichan}{layout}]
 
 \newif\ifchargridchars    \chargridcharstrue
 \newif\ifchargridbaseline \chargridbaselinefalse
 \newif\ifchargridlabel    \chargridlabeltrue
 \newif\ifchargridruler    \chargridrulertrue
 
-\startuniqueMPgraphic{mm@chargrids}{em,bl,ts,fh,fd,showchars,showbaseline}
+\startuniqueMPgraphic{bh@chargrids}{em,bl,ts,fh,fd,showchars,showbaseline}
   numeric em, bl, ts, fh, fd, pad, n, m, k, i, yb, yt ;
   em := \MPvar{em} ;
   bl := \MPvar{bl} ;
@@ -431,7 +431,7 @@ leftmargindistance=\dimexpr 1\paperwidth/36\relax,,
     withcolor .75[white,blue] ;
 \stopuniqueMPgraphic
 
-\startuniqueMPgraphic{mm@chargrids:ruler}{w,h,em,bl,ts,bx,by,showlabel}
+\startuniqueMPgraphic{bh@chargrids:ruler}{w,h,em,bl,ts,bx,by,showlabel}
   numeric mmx, n, i, len, y, w, h, em, bl, ts, bx, by, nci, nli ;
   mmx := 2.845274 ;
   w := \MPvar{w} ;
@@ -494,7 +494,7 @@ leftmargindistance=\dimexpr 1\paperwidth/36\relax,,
   fi ;
 \stopuniqueMPgraphic
 
-\defineoverlay[mm@chargrids][\uniqueMPgraphic{mm@chargrids}{%
+\defineoverlay[bh@chargrids][\uniqueMPgraphic{bh@chargrids}{%
   em=\the\bodyfontsize,
   bl=\the\lineheight,
   ts=\the\topskip,
@@ -504,7 +504,7 @@ leftmargindistance=\dimexpr 1\paperwidth/36\relax,,
   showbaseline=\ifchargridbaseline 1\else 0\fi,
 }]
 
-\defineoverlay[mm@chargrids:ruler][\uniqueMPgraphic{mm@chargrids:ruler}{%
+\defineoverlay[bh@chargrids:ruler][\uniqueMPgraphic{bh@chargrids:ruler}{%
   w=\the\textwidth,
   h=\the\textheight,
   em=\the\bodyfontsize,
@@ -515,34 +515,34 @@ leftmargindistance=\dimexpr 1\paperwidth/36\relax,,
   showlabel=\ifchargridlabel 1\else 0\fi,
 }]
 
-\getparameters[mm@chargrids][chars=yes,baseline=no,label=yes,ruler=yes]%
+\getparameters[bh@chargrids][chars=yes,baseline=no,label=yes,ruler=yes]%
 
 \tolerant\def\showchargrids[#1]{%
-  \iffirstargument\getparameters[mm@chargrids][#1]\fi%
-  \processaction[\mm@chargridschars]%
+  \iffirstargument\getparameters[bh@chargrids][#1]\fi%
+  \processaction[\bh@chargridschars]%
         [yes=>\chargridcharstrue,
           no=>\chargridcharsfalse,
   \v!default=>\chargridcharstrue,
   \v!unknown=>\chargridcharstrue]%
-  \processaction[\mm@chargridsbaseline]%
+  \processaction[\bh@chargridsbaseline]%
         [yes=>\chargridbaselinetrue,
           no=>\chargridbaselinefalse,
   \v!default=>\chargridbaselinefalse,
   \v!unknown=>\chargridbaselinefalse]%
-  \processaction[\mm@chargridslabel]%
+  \processaction[\bh@chargridslabel]%
         [yes=>\chargridlabeltrue,
           no=>\chargridlabelfalse,
   \v!default=>\chargridlabeltrue,
   \v!unknown=>\chargridlabeltrue]%
-  \processaction[\mm@chargridsruler]%
+  \processaction[\bh@chargridsruler]%
         [yes=>\chargridrulertrue,
           no=>\chargridrulerfalse,
   \v!default=>\chargridrulertrue,
   \v!unknown=>\chargridrulertrue]%
   \ifchargridruler
-    \setupbackgrounds[page][background={mm@chargrids:ruler}]%
+    \setupbackgrounds[page][background={bh@chargrids:ruler}]%
   \fi
-  \setupbackgrounds[text][background={mm@chargrids}]%
+  \setupbackgrounds[text][background={bh@chargrids}]%
 }
 
 %%% 此處定義了默認的頁面佈局， 可以通過 \setuplayout[default] 來設置
@@ -576,7 +576,7 @@ leftmargindistance=\dimexpr 1\paperwidth/36\relax,,
     \centerline{\hbox{\vrule height  2pt depth .2pt width \scratchdimen}}%
     \vskip \scratchdimenone\egroup}
 
-\startuseMPgraphic{mm@DoubleFrameGraphic}
+\startuseMPgraphic{bh@DoubleFrameGraphic}
     numeric inner_offset;
     inner_offset := 8pt;
 
@@ -589,32 +589,32 @@ leftmargindistance=\dimexpr 1\paperwidth/36\relax,,
     draw inner_frame withpen pencircle scaled 0.6pt withcolor black;
 \stopuseMPgraphic
 
-\defineoverlay[mm@DoubleFrameBackground][\useMPgraphic{mm@DoubleFrameGraphic}]
+\defineoverlay[bh@DoubleFrameBackground][\useMPgraphic{bh@DoubleFrameGraphic}]
 
 \defineframedtext[DoubleFramedText][
     frame=off,
-    background=mm@DoubleFrameBackground,
+    background=bh@DoubleFrameBackground,
     offset=overlay,
     width=broad,
     height=1th]
 
-\startuniqueMPgraphic{mm@flyleaf}
-  numeric width, height, WhiteWidth, memosCoverWidth, memosCoverHeight;
+\startuniqueMPgraphic{bh@flyleaf}
+  numeric width, height, WhiteWidth, basichanCoverWidth, basichanCoverHeight;
   WhiteWidth  := LeftEdgeWidth + LeftEdgeDistance + LeftMarginWidth + LeftMarginDistance;
-  memosCoverWidth  := WhiteWidth + TextWidth;
-  memosCoverHeight := TextHeight + HeaderDistance + FooterDistance;
+  basichanCoverWidth  := WhiteWidth + TextWidth;
+  basichanCoverHeight := TextHeight + HeaderDistance + FooterDistance;
   width  = PaperWidth + WhiteWidth;
   height = \overlayheight;
 
   fill fullsquare xscaled width yscaled height
     withcolor \MPcolor{softthemecolor};
 
-  fill fullsquare xscaled memosCoverWidth yscaled memosCoverHeight
+  fill fullsquare xscaled basichanCoverWidth yscaled basichanCoverHeight
     shifted (-.25WhiteWidth, 0) cornered .5cm
     withcolor white;
 \stopuniqueMPgraphic
 
-\startuniqueMPgraphic{mm@default:1}
+\startuniqueMPgraphic{bh@default:1}
   numeric topwidth, topheight, botwidth, botheight;
   topwidth  = PaperWidth;
   topheight = .35 * \overlayheight;
@@ -630,7 +630,7 @@ leftmargindistance=\dimexpr 1\paperwidth/36\relax,,
     withcolor \MPcolor{lightthemecolor};
 \stopuniqueMPgraphic
 
-\startuniqueMPgraphic{mm@cover:2}
+\startuniqueMPgraphic{bh@cover:2}
   numeric w, h, r, cx, cy, split_y;
   w=\overlaywidth;  h=\overlayheight;
   split_y=0.4*h; r=0.125*h;
@@ -642,13 +642,13 @@ leftmargindistance=\dimexpr 1\paperwidth/36\relax,,
   fill top_area withcolor white withtransparency(1,0.05);
 
   for i=1 upto 12:
-    fill green_shape shifted(i*1pt, -i*1pt) withcolor \MPcolor{themecolor} withtransparency(1,0.05);
+    fill green_shape shifted(i*1pt, -i*1pt) withcolor black withtransparency(1,0.05);
   endfor;
 
-  fill green_shape withcolor \MPcolor{themecolor} withtransparency(1,0.05);
+  fill green_shape withcolor black withtransparency(1,0.05);
 \stopuniqueMPgraphic
 
-\startuniqueMPgraphic{mm@golden_circle}
+\startuniqueMPgraphic{bh@golden_circle}
   numeric phi, max_r, steps, golden_angle;
   phi          := (1 + sqrt(5)) / 2;    % 黄金比例 ≈ 1.618
   steps        := 20;                   % 增加层数，让光斑更细腻
@@ -673,7 +673,7 @@ leftmargindistance=\dimexpr 1\paperwidth/36\relax,,
   endfor;
 \stopuniqueMPgraphic
 
-\startuniqueMPgraphic{mm@ORLY}
+\startuniqueMPgraphic{bh@ORLY}
   fill fullsquare xscaled \overlaywidth yscaled \overlayheight
     withcolor \MPcolor{palethemecolor};
 \stopuniqueMPgraphic
@@ -694,8 +694,8 @@ leftmargindistance=\dimexpr 1\paperwidth/36\relax,,
                            width=fit,height=fit,]
 
 \definelayer    [lay:default:1] [repeat=yes,width=\paperwidth, height=\paperheight]
-\defineoverlay [olay:default:1] [\useMPgraphic{mm@default:1}]
-\defineoverlay [olay:default:2] [\useMPgraphic{mm@default:2}]
+\defineoverlay [olay:default:1] [\useMPgraphic{bh@default:1}]
+\defineoverlay [olay:default:2] [\useMPgraphic{bh@default:2}]
 
 \startsetups setup:flyleafmakeup
   \setupbackgrounds[page] [background={olay:flyleaf}]
@@ -704,7 +704,7 @@ leftmargindistance=\dimexpr 1\paperwidth/36\relax,,
 \definemakeup        [flyleaf] [preset]
 \setupmakeup         [flyleaf] [before=\setups{setup:flyleafmakeup},]
 \definelayer     [lay:flyleaf] [lay:default:1]
-\defineoverlay  [olay:flyleaf] [\useMPgraphic{mm@flyleaf}]
+\defineoverlay  [olay:flyleaf] [\useMPgraphic{bh@flyleaf}]
 \definelayout        [flyleaf] [preset]
 
 \startsetups setup:cover:1:makeup
@@ -714,7 +714,7 @@ leftmargindistance=\dimexpr 1\paperwidth/36\relax,,
 \definemakeup        [cover:1] [preset]
 \setupmakeup         [cover:1] [before=\setups{setup:cover:1:makeup}]
 \definelayer     [lay:cover:1] [lay:default:1]
-\defineoverlay  [olay:cover:1] [\useMPgraphic{mm@golden_circle}]
+\defineoverlay  [olay:cover:1] [\useMPgraphic{bh@golden_circle}]
 \definelayout        [cover:1] [preset]
 
 \startsetups setup:cover:2:makeup
@@ -728,7 +728,7 @@ leftmargindistance=\dimexpr 1\paperwidth/36\relax,,
 
 \definemakeup        [cover:2] [preset]
 \setupmakeup         [cover:2] [before=\setups{setup:cover:2:makeup}]
-\defineoverlay  [olay:cover:2] [\useMPgraphic{mm@cover:2}]
+\defineoverlay  [olay:cover:2] [\useMPgraphic{bh@cover:2}]
 \definelayout        [cover:2] [preset]
 
 \startsetups setup:ORLYmakeup
@@ -738,7 +738,7 @@ leftmargindistance=\dimexpr 1\paperwidth/36\relax,,
 
 \definemakeup          [ORLY] [preset]
 \definelayout          [ORLY] [preset][header=5mm,]
-\defineoverlay    [olay:ORLY] [\useMPgraphic{mm@ORLY}]
+\defineoverlay    [olay:ORLY] [\useMPgraphic{bh@ORLY}]
 \setupmakeup           [ORLY] [before=\setups{setup:ORLYmakeup},
                                after={\setupbackgrounds[header][text][background=color,backgroundcolor=white]}]
 
@@ -785,15 +785,11 @@ leftmargindistance=\dimexpr 1\paperwidth/36\relax,,
     \namedcoverparameter{\currentcover}{#1after}%
     \endgroup}
 
-\definetextbackground[cover]%
-\setuptextbackground [cover][location=paragraph,background=,frame=off]
-
 \protected\tolerant\def\makecover[#1]#*[#2]%
   {\begingroup\def\currentcover{#1}%
    \ifarguments\or\or\setupcover[#1][#2]\fi
    \def\currentlist{\namedcoverparameter\currentcover\c!list}
    \startmakeup[\namedcoverparameter\currentcover\c!makeup]%
-     \starttextbackground [cover]%
      \vbox to \textheight{%
        \namedcoverparameter\currentcover\c!before
        \useinterlinespaceparameter\coverparameter
@@ -802,7 +798,7 @@ leftmargindistance=\dimexpr 1\paperwidth/36\relax,,
        \processcommacommand[\currentlist]\definecovervariable
        \namedcoverparameter\currentcover{lastvspace}%
        \namedcoverparameter\currentcover\c!after
-    }\stoptextbackground%
+    }%
     \marking[book]{\namedcoverparameter\currentcover\c!book}
     \stopmakeup%
   \endgroup}
@@ -994,18 +990,3 @@ leftmargindistance=\dimexpr 1\paperwidth/36\relax,,
 %appendix 附錄         glossary 詞彙表
 %index 索引            reference 參考資料
 %prologue 序幕、開場    epilogue 尾聲、後記
-
-%   默认的封面名称为 newbook，
-%   你可以通过  makecover[newbook] 来生成新封面的内容元素。
-%         通过 setupcover[newbook] 来定义新封面的内容元素。
-%
-%   默认的内容元素有四个：
-%   书名（book）、作者名（author）、书籍介绍（introduction）、出版社（publisher）。
-%   如果需要更多的内容元素，
-%   可以使用 setupcover[newbook][list={x,x,x}] 来定义所需要的内容元素。
-%
-%   在定义 list 的具体内容元素名称之后，会自动生成相应的参数。
-%   例如，定义 list=author，那么，你会得到：
-%   author authorstyle authoralign beforeauthor afterauthor authorvspace
-%   这些参数命令可以调整该内容元素的样式。
-%   同时，还定义了一个 textbackground 环境来进行更加复杂的样式调整（借助 MP）。

@@ -9,50 +9,28 @@
 %D      license=GNU GPL 2.0,
 %D          url=https://github.com/Fusyong/zhpunc]
 % 设置模块
-% pattern: quanjiao, kaiming, banjiao, yuanyang
+% pattern: quanjiao, kaiming, banjiao, yuanyang, japanese
+%          japanese 沿用 quanjiao，但 middle 类前后各加 0.25em（合计仍为 1em）；
+%          quanjiao 下仅中点 ・ 改为前后各加 0.25em。
 % spacequad: 加空的角数基准（0.5）
 % hangjian: false, true
 % debug: false, true (调试标点处理)
 \ctxlua{require("t-zhpunc.lua")}
-
-% 行左专名号和书名号
-\startuseMPgraphic{rules:under:zhuanming}
-    numeric head; head := 2; 
-    draw ((0,RuleDepth) -- (RuleWidth-head*2,RuleDepth))
-        shifted (head,RuleFactor*RuleOffset)
-        % dashed dashpattern(on RuleFactor/2 off RuleFactor/2)
-        withpen pencircle scaled RuleThickness
-        withcolor RuleColor ;
-    setbounds currentpicture to unitsquare xysized(RuleWidth,RuleHeight) ;
-\stopuseMPgraphic
-
-\startuseMPgraphic{rules:under:shuming}
-    numeric head; head := 2; 
-    draw curvedfunction("x","0.4sin(2x)",0,RuleWidth-head*2,pi/100)
-        shifted (head,RuleFactor*RuleOffset)
-        % dashed dashpattern(on RuleFactor/2 off RuleFactor/2)
-        withpen pencircle scaled RuleThickness
-        withcolor RuleColor ;
-    setbounds currentpicture to unitsquare xysized(RuleWidth,RuleHeight) ;
-\stopuseMPgraphic
-
-\definebar[zhuanmh] [mp=rules:under:zhuanming, offset=-.3, order=background, continue=yes] % method=0,
-\definebar[shumh]   [zhuanmh][mp=rules:under:shuming, offset=-.1]
 
 % 用户扩展符号类别接口
 
 % 定义新的符号类别
 % #1: 类别名
 % #2: 参数（布尔可用 yes/no/true/false）
+%     - kern:          是否处理标点字形（yes=默认，做 kerning/压缩；no=只处理断行罚值，不参与字形处理）
 %     - spacebefore:   前加空角数（0, 0.5, 1 等）
 %     - spaceafter:    后加空角数（0, 0.5, 1 等）
 %     - protrudeleft:  行首凸排
 %     - protruderight: 行尾凸排
-%     - prohibitedstart:   行首禁排
-%     - prohibitedend:     行尾禁排
-%     - quad:          占位角数：如果是西文标点，建议设置为 0
-%                        0   = 原样输出，不做 kern 压缩，保留字体原始宽度
-%                        0.5 = 半角占位（默认标点行为）
+%     - prebreakpenalty:   前断行罚值（10000 = 行首禁排，0 = 不设限，负值 = 鼓励断行）
+%     - postbreakpenalty:  后断行罚值（10000 = 行尾禁排，0 = 不设限，负值 = 鼓励断行）
+%     - quad:          占位角数（正数，默认 0.5）
+%                        0.5 = 半角占位
 %                        1   = 全角占位
 %                        2   = 双倍角宽（以此类推）
 \unexpanded\def\definepuncs[#1][#2]{\ctxlua{thirddata.zhpunc.define_class([==[#1]==], [==[#2]==])}}
@@ -60,11 +38,23 @@
 % 添加符号到类别
 % #1: 类别名
 %     预定义类别:
-%       - left:    左半标号（禁止行尾，行首凸排）
-%       - right:   右半标号（禁止行首，行尾凸排）
-%       - inner:   句内点号（禁止行首）
-%       - ending:  句末点号（禁止行首）
-%       - 用户定义类别:  使用 \definepuncs 定义的类别名
+%       - open:         始め括弧類    （post=10000, kern=yes）
+%       - close:        終わり括弧類  （pre=10000,  kern=yes）
+%       - hyphen:       ハイフン類    （pre=10000,  kern=yes）
+%       - separator:    区切り約物    （pre=10000,  kern=yes）
+%       - middle:       中点類        （pre=10000,  kern=yes）
+%       - fullstop:     句点類        （pre=10000,  kern=yes）
+%       - comma:        読点類        （pre=10000,  kern=yes）
+%       - inseparable:  分離禁止文字  （pre/post=10000, kern=yes）
+%       - iteration:    繰返し記号    （pre=10000,  kern=no）
+%       - longvowel:    長音記号      （pre=10000,  kern=no）
+%       - smallkana:    小書きの仮名  （pre=150,    kern=no）
+%       - prefix:       前置省略記号  （post=10000, kern=no）
+%       - postfix:      後置省略記号  （pre=10000,  kern=no）
+%       - dakuten:      浊点（额外保留，pre=10000,  kern=yes）
+%       - 用户定义类别: 使用 \definepuncs 定义的类别名
+%     注意: ASCII/半角标点（, . ? ! ( ) ｢ ｣ 等）已归入对应类别，但默认 kern=no，
+%           可用 \setuppunc[kern=yes]{...} 单字符覆盖。
 % #2: 符号字符串（如 ☆★☆○）
 \unexpanded\def\addtopuncs[#1]#2{\ctxlua{thirddata.zhpunc.add_to_class([==[#1]==], [==[#2]==])}}
 
@@ -74,16 +64,16 @@
 
 % 设置符号的特殊行为
 % #1（布尔可用 yes/no/true/false）:
-%     - class:         归类为指定类别（left/right/…，或自定义类别）
+%     - class:         归类为指定类别（open/comma/…，或自定义类别）
+%     - kern:          是否处理标点（yes/no，覆盖类别默认）
 %     - hangjian:      行间标点
 %     - rotate:        竖排旋转
 %     - protrudeleft:  行首凸排
 %     - protruderight: 行尾凸排
-%     - prohibitedstart:   行首禁排
-%     - prohibitedend:     行尾禁排
-%     - quad:          占位角数：如果是西文标点，建议设置为 0
-%                        0   = 原样输出，不做 kern 压缩，保留字体原始宽度
-%                        0.5 = 半角占位（默认标点行为）
+%     - prebreakpenalty:   前断行罚值（10000 = 行首禁排，0 = 不设限，负值 = 鼓励断行）
+%     - postbreakpenalty:  后断行罚值（10000 = 行尾禁排，0 = 不设限，负值 = 鼓励断行）
+%     - quad:          占位角数（正数，默认 0.5）
+%                        0.5 = 半角占位
 %                        1   = 全角占位
 %                        2   = 双倍角宽（以此类推）
 %     - spacebefore:   前加空角数（0.5, 1 等）
@@ -91,35 +81,33 @@
 % #2: 符号字符串
 \unexpanded\def\setuppunc[#1]#2{\ctxlua{thirddata.zhpunc.setup_chars([==[#2]==], [==[#1]==])}}
 
-\unexpanded\def\enablezhpunc {\par\ctxlua{thirddata.zhpunc.enable()}}
-\unexpanded\def\disablezhpunc{\par\ctxlua{thirddata.zhpunc.disable()}}
-
-% 键值设置命令：\setupzhpunc[pattern=..., spacequad=..., hangjianshift=..., hangjian=..., debug=...]
-% 可在加载后随时调用覆盖；模块加载时亦支持 \usemodule[zhpunc][key=value] 指定。
+% 键值设置命令：\setupzhpunc[pattern=..., pangu=..., shift=..., penalty=..., punctuation=..., debug=...]
+% 可在加载后随时调用覆盖；模块加载时亦支持 \usemodule[basichan][key=value] 指定。
 \unexpanded\def\setupzhpunc[#1]{\ctxlua{thirddata.zhpunc.set([==[#1]==])}}
 
 \setupzhpunc[%用于支持可以通过 module 直接设置
-      pattern=\currentmoduleparameter{pattern},
-    spacequad=\currentmoduleparameter{spacequad},
-hangjianshift=\currentmoduleparameter{hangjianshift},
-     hangjian=\currentmoduleparameter{hangjian},
-        debug=\currentmoduleparameter{debug},
+             pattern=\currentmoduleparameter{pattern},
+           spacequad=\currentmoduleparameter{spacequad},
+       hangjianshift=\currentmoduleparameter{hangjianshift},
+            hangjian=\currentmoduleparameter{hangjian},
+              pangu=\currentmoduleparameter{pangu},
+              shift=\currentmoduleparameter{shift},
+            penalty=\currentmoduleparameter{penalty},
+        punctuation=\currentmoduleparameter{punctuation},
+              debug=\currentmoduleparameter{debug},
+         pangudebug=\currentmoduleparameter{pangudebug},
+         shiftdebug=\currentmoduleparameter{shiftdebug},
+       penaltydebug=\currentmoduleparameter{penaltydebug},
+   punctuationdebug=\currentmoduleparameter{punctuationdebug},
 ]
 
 % 在指定位置（\everystarttext）插入/应用命令
-\appendtoks 
+\appendtoks
   \ctxlua{thirddata.zhpunc.append()}%
 \to \everystarttext
 
-% 示例: 让 · 行首禁排、行尾禁排以及不凸排。
-\definepuncs[center][prohibitedstart=true, prohibitedend=true, quad=0]
-\addtopuncs [center]{·}
-
-\definepuncs[prohibitedstartnotpunc][prohibitedstart=true, quad=0, punc=false]
-\addtopuncs [prohibitedstartnotpunc]{,:;.!?/°′″℃¢‰ℓぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶ}
-
-\definescript [custom] [method=hanzi, preset=custom]
-\def\setupkanjiskip[#1]{\ctxlua{thirddata.zhpunc.setdataset("hanzi", "custom", {#1})}}
+\definescript [custom] [method=custom, preset=custom]
+\def\setupkanjiskip[#1]{\ctxlua{thirddata.zhpunc.setdataset("custom", "default", {#1})}}
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%%%%%                             本地化設置                              %%%%%%
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -161,7 +149,7 @@ hangjianshift=\currentmoduleparameter{hangjianshift},
              monday:mnem={周一},                    tuesday:mnem={周二},
           wednesday:mnem={周三},                   thursday:mnem={周四},
              friday:mnem={周五},                   saturday:mnem={周六},
-             sunday:mnem={周日},                  
+             sunday:mnem={周日},
                 abstract=摘要,                          keywords=关键词：,
         reference:figure={图~,\refsymbol},       reference:table={表~,\refsymbol},
           reference:page={第,页\refsymbol},    reference:chapter={第,章\refsymbol},
@@ -188,7 +176,7 @@ hangjianshift=\currentmoduleparameter{hangjianshift},
              monday:mnem={週一},                    tuesday:mnem={週二},
           wednesday:mnem={週三},                   thursday:mnem={週四},
              friday:mnem={週五},                   saturday:mnem={週六},
-             sunday:mnem={週日},                 
+             sunday:mnem={週日},
                 abstract=摘要,                          keywords=關鍵詞：,
         reference:figure={圖~,\refsymbol},       reference:table={表~,\refsymbol},
           reference:page={第,頁\refsymbol},    reference:chapter={第,章\refsymbol},
@@ -198,7 +186,7 @@ hangjianshift=\currentmoduleparameter{hangjianshift},
          reference:proof={證明~,\refsymbol},    reference:remark={備註~,\refsymbol},
        reference:example={範例~,\refsymbol},]
 
-\setuplabeltext [ja]  
+\setuplabeltext [ja]
                 [content={目次},                                    page={第,ページ},
                    index={索引},                                appendix={付録},
                    table={表},                                    tables={表},
@@ -223,46 +211,46 @@ hangjianshift=\currentmoduleparameter{hangjianshift},
          reference:proof={Proof~,\refsymbol},           reference:remark={Remark~,\refsymbol},
        reference:example={Example~,\refsymbol},]
 
-\def\mm@ifprovided_setlang#1#2#3{%
-  \ifcsname \??module\s!memos #2\endcsname% 如果 module 定义了，就用 module
-    \expandafter#3\expandafter[\csname \??module\s!memos #2\endcsname]%
+\def\bh@ifprovided_setlang#1#2#3{% #1 language #2 setting #3 command
+  \ifcsname \??module\s!basichan #2\endcsname% 如果 module 定义了，就用 module
+    \expandafter#3\expandafter[\csname \??module\s!basichan #2\endcsname]%
   \else% 否则就用当前语言预定义的设置
-    \ifcsname mm@lang_#1setup_#2\endcsname
-      \expandafter#3\expandafter[\csname mm@lang_#1setup_#2\endcsname]%
+    \ifcsname bh@lang_#1setup_#2\endcsname
+      \expandafter#3\expandafter[\csname bh@lang_#1setup_#2\endcsname]%
     \fi
   \fi
 }
 
 \tolerant\permanent\protected\def\defineuserlanguage[#S#1]#*[#S#2]%
-   {\getparameters[mm@lang_#1setup_][#2]%
-    \startsetups[mm@lang_#1setup]
+   {\getparameters[bh@lang_#1setup_][#2]%
+    \startsetups[bh@lang_#1setup]
       \ifhmode
-        \mm@ifprovided_setlang{#1}{bodyfont}\switchtobodyfont
+        \bh@ifprovided_setlang{#1}{bodyfont}\switchtobodyfont
       \else
-        \mm@ifprovided_setlang{#1}{before}\gobbleoneoptional
-        \mm@ifprovided_setlang{\currentlanguage}{script}\setscript
+        \bh@ifprovided_setlang{#1}{before}\gobbleoneoptional
+        \bh@ifprovided_setlang{\currentlanguage}{script}\setglobalscript
         \localinterlinespacetrue
         \push_macro_currentinterlinespace
-        \ifcsname \??module mm@fallbackfont\endcsname% 回退字体一旦确定，就无法轻易修改。所以目前只支持一次性设置
-          \expandafter\setups\expandafter[fallback:\csname \??module\s!memos fallbackfont\endcsname]%
+        \ifcsname \??module\s!basichan fallbackfont\endcsname% 回退字体一旦确定，就无法轻易修改。所以目前只支持一次性设置
+          \expandafter\setups\expandafter[fallback:\csname \??module\s!basichan fallbackfont\endcsname]%
         \else
-          \expandafter\setups\expandafter[fallback:\csname mm@lang_#1setup_fallbackfont\endcsname]%
+          \expandafter\setups\expandafter[fallback:\csname bh@lang_#1setup_fallbackfont\endcsname]%
         \fi
         \pop_macro_currentinterlinespace
         \localinterlinespacefalse
-        \mm@ifprovided_setlang{#1}{bodyfont}\setupbodyfont
-        \mm@ifprovided_setlang{#1}{interlinespace}\setupinterlinespace
-        \mm@ifprovided_setlang{#1}{align}\setupalign
-        \mm@ifprovided_setlang{#1}{indenting}\setupindenting
-        \mm@ifprovided_setlang{#1}{whitespace}\setupwhitespace
-        \mm@ifprovided_setlang{#1}{after}\gobbleoneoptional
+        \bh@ifprovided_setlang{#1}{bodyfont}\setupbodyfont
+        \bh@ifprovided_setlang{#1}{interlinespace}\setupinterlinespace
+        \bh@ifprovided_setlang{#1}{align}\setupalign
+        \bh@ifprovided_setlang{#1}{indenting}\setupindenting
+        \bh@ifprovided_setlang{#1}{whitespace}\setupwhitespace
+        \bh@ifprovided_setlang{#1}{after}\gobbleoneoptional
       \fi
     \stopsetups
-    \setuplanguage[#1][setups={mm@lang_#1setup}]%
+    \setuplanguage[#1][setups={bh@lang_#1setup}]%
     }
 
 \defineuserlanguage[hans][
-  bodyfont={wenyuanhanslite,11pt},
+  bodyfont={wenyuanhansvf,11pt},
   fallbackfont=modern,
   script=custom,
   interlinespace=CJK,
@@ -312,8 +300,8 @@ hangjianshift=\currentmoduleparameter{hangjianshift},
                      leftquote=「,       rightquote=」,
                   leftnotemark=(,    rightnotemark=),]
 
-\mainlanguage        [\moduleparameter{memos}{mainlanguage}]
-\language            [\moduleparameter{memos}{language}]
+\mainlanguage        [\moduleparameter{basichan}{mainlanguage}]
+\language            [\moduleparameter{basichan}{language}]
 % \setupinterlinespace [stretch=0.03, shrink=0.03]%设置一个比较小的值来合理的拉伸页面。避免过于空白的分页出现。height 的 align 必须设置该参数。
 
 \setupkanjiskip[
@@ -346,9 +334,9 @@ hangjianshift=\currentmoduleparameter{hangjianshift},
 \setupdelimitedtext  [book:2]      [left=〈,right=〉]
 
 % 只为中文设置，可以接受 正负数字，范围为 ±8，超出范围回退到 11bp
-\tolerant\def\zihao#*[#1]{\ifhastoks{-}{#1}\mm@zihaominus{#1}\else\mm@zihaoplus{#1}\fi}
+\tolerant\def\zihao#*[#1]{\ifhastoks{-}{#1}\bh@zihaominus{#1}\else\bh@zihaoplus{#1}\fi}
 
-\def\mm@zihaoplus#1{%
+\def\bh@zihaoplus#1{%
   \ifcase\numexpr#1\relax
     \switchtobodyfont[42bp]\or\switchtobodyfont[26bp]\or
     \switchtobodyfont[22bp]\or\switchtobodyfont[16bp]\or
@@ -356,7 +344,7 @@ hangjianshift=\currentmoduleparameter{hangjianshift},
     \switchtobodyfont[7.5bp]\or\switchtobodyfont[5.5bp]\or
     \switchtobodyfont[5bp]\else\switchtobodyfont[11bp]\fi}
 
-\def\mm@zihaominus#1{%
+\def\bh@zihaominus#1{%
   \ifcase\numexpr0-(#1)\relax
     \switchtobodyfont[36bp]\or\switchtobodyfont[24bp]\or
     \switchtobodyfont[18bp]\or\switchtobodyfont[15bp]\or
